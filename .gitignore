@@ -1,0 +1,55 @@
+# JavaScript dependencies, caches, and build output
+node_modules/
+.npm/
+.vite/
+dist/
+*.tsbuildinfo
+
+# Python environments and generated files
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.uv-cache/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local Worker state, databases, and workspace caches
+.wrangler/
+.local/
+.cache/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.envrc
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.npmrc
+.pypirc
+.netrc
+*.key
+*.pem
+*.p12
+*.pfx
+.claude/settings.local.json
+
+# Test output, logs, and OS files
+.coverage
+.coverage.*
+coverage/
+htmlcov/
+test-results/
+playwright-report/
+blob-report/
+*.log
+.DS_Store

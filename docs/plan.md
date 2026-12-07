@@ -1,0 +1,53 @@
+# Development plan
+
+## Current state
+
+The starting repository was clean on `main` with one empty commit, `13944d5`. This foundation adds documentation and ignore rules. No dependencies, application code, migrations, tests, or CI configuration exist. Every implementation requirement is [pending](requirements.md).
+
+## P0 — Prove the local runtime and routing
+
+Start after foundation review. Build the smallest temporary probe that exercises the real runtime. Use only project-local tooling and local resources. Remove or replace the probe once its purpose is served.
+
+Acceptance criteria
+
+1. Run a native Python Worker on the available Node.js 24 and Python 3.13 host. Record the exact Python Worker runtime, compatibility date and flags, Pywrangler, Wrangler, and uv versions, plus how the tools are resolved. Verify supported CLI options and workspace-contained caches before installing project dependencies.
+2. Apply a versioned migration using the local Wrangler D1 CLI, then read and update a bound row from Python. Record the exact commands, config path, binding, and persistent state path. Restart the Worker and read the updated value from the same database. Confirm the compiled-asset mode uses that state as well.
+3. From Python, exercise a parameterized atomic update, its result, and a small D1 batch. Verify an induced batch failure rolls back the first write and a missing key writes neither counter. Use this to validate the future analytics mechanism without building analytics.
+4. Use fixture paths to confirm that the Worker serves HTML and a compiled asset, an API route returns JSON, a known code returns 302 and the expected headers, and an unknown code returns HTML with status 404. Test navigation requests with an HTML accept header. Confirm Vite HMR remains available and the same API and redirect checks pass through its proxy.
+5. Verify short URLs use the browser-visible development origin through the proxy and the Worker origin when directly served, with a configurable origin and port override. Record actual results, unresolved behavior, and the compatible versions before scaffolding the application.
+
+### Documentation findings and open checks
+
+| Area | Documented starting point | What remains to prove |
+| --- | --- | --- |
+| Python Worker and toolchain | Cloudflare documents Pywrangler with uv, Node, and the Python compatibility flag. [Python Workers](https://developers.cloudflare.com/workers/languages/python/) | Host Python versus the runtime's Python version, Apple Silicon and CI support, package version compatibility, Wrangler invocation, and pass-through options. |
+| Local D1 | Wrangler documents explicit local migrations and custom persistence paths. [Local data](https://developers.cloudflare.com/workers/local-development/local-data/) · [D1 CLI](https://developers.cloudflare.com/d1/wrangler-commands/) | Configuration and database identifiers acceptable without account access. Verify that Pywrangler and the migration CLI share the exact config and state across modes and restarts. |
+| D1 from Python | The Python FFI exposes D1, and D1 documents transaction behavior for batches. [Python FFI](https://developers.cloudflare.com/workers/languages/python/ffi/) · [D1 Database API](https://developers.cloudflare.com/d1/worker-api/d1-database/) | Prepared statements and result conversion, conditional upsert, rollback, and `RETURNING` results with the selected runtime. |
+| Static assets | Cloudflare documents a static assets binding and Worker-first routing. [Static Assets configuration](https://developers.cloudflare.com/workers/static-assets/binding/) | Python access to the binding, asset paths relative to Worker configuration, and real HTML 404s for short-code navigations. |
+| Vite | Vite documents dev proxy rules with regular-expression keys. [Vite server options](https://vite.dev/config/server-options.html#server-proxy) | Match API and code paths, including query strings, without matching assets or HMR. Check status and `Location` passthrough, HTML fallback, and origin after proxying. |
+| Agents | Official guides describe project instructions. Superpowers documents separate Claude Code, Codex app, and Codex CLI paths. [Codex project instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md) · [Claude Code project memory](https://code.claude.com/docs/en/memory) · [Superpowers upstream](https://github.com/obra/superpowers#getting-started) | Confirm the supported entry point and how instructions load in the actual clients, if available. Confirm plugin scope, permissions, and any user-level changes before proposing installation. Agent plugins are independent of the runtime spike. |
+
+Additional tooling checks include npm and uv lock generation and install modes, repo-local cache support for the chosen tools, and compatible packages for strict TypeScript, Tailwind, shadcn/ui, tests, and browser binaries. Check each tool's upstream requirements before pinning it. [uv environment settings](https://docs.astral.sh/uv/reference/environment/) · [Playwright browsers](https://playwright.dev/docs/browsers)
+
+## P1 — Ship the core Worker and persistence
+
+Implement migrations, validation, creation, listing, GET and HEAD redirects, and the unknown-code response. Add pure-Python unit tests for validation and bounded collision handling. Acceptance is a passing Worker/D1 integration suite that proves exact counts, separate codes for duplicate destinations, a genuine 404, and persistence across restart. Verify concurrent GETs and zero increments from HEAD.
+
+## P2 — Ship and verify the mandatory UI
+
+Implement the dashboard, form, list, copy and open actions, feedback states, and server-state behavior. Acceptance is a responsive, keyboard-usable UI with no fake metrics and useful errors. Verify creation through return-to-dashboard counts in a real browser, including invalid input and the unknown-code page. Prove the dev proxy and production-like mode with the application. Close mandatory product requirements before starting P3.
+
+## P3 — Add privacy-friendly analytics
+
+Add the daily table, transactional dual writes, analytics API, and drawer or dialog. Acceptance is matching lifetime and daily deltas under concurrent requests, rollback safety, correct UTC day boundaries and zero-filled seven-day data, and an accessible chart with a readable data representation. Existing lifetime counts survive the migration. The README explains the feature and when daily aggregation starts.
+
+## P4 — Harden verification and prepare submission
+
+Complete usable Make targets, locked dependencies, CI, and secret scanning. Rerun the complete checks against the production-like local Worker and record real results, limitations, and time. Finish the setup instructions, verify traceability, and prepare the private repository and 1–3 minute demo described in the [product specification](product.md#scope-and-submission). External actions require authorization. Public deployment remains optional.
+
+## Risks to track
+
+- Pywrangler, Wrangler, and `workerd` can have different version or flag constraints. A config mismatch can silently use another local D1 store. Verify by reading the same durable row after restart and across modes.
+- Asset or SPA fallback can change a missing code from 404 to 200. A rewritten proxy host can produce broken short URLs. Test both with browser-like navigation and non-default configuration.
+- Python FFI conversion and D1 write semantics can affect redirect correctness or counter consistency. Prove real writes and rollback before relying on them.
+- Sandbox and workspace constraints may affect tool caches, listening ports, or browser launches. Keep checks local, disclose anything blocked, and avoid depending on optional plugins or deployment to finish.
