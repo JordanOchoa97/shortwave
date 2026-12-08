@@ -6,7 +6,7 @@ The [P1 verification report](p1-verification.md) records the locally verified pr
 
 Use one repository and one deployable Python Cloudflare Worker. Organize frontend code by feature with React UI, TanStack Query hooks, API calls, and TypeScript types. Organize the backend around native request routing, URL validation, link behavior, and D1 access. Keep SQL migrations with the backend and browser verification at the repository root in `e2e/` once needed.
 
-The shell uses React, strict TypeScript, and Vite. The dashboard will add Tailwind CSS, shadcn/ui where appropriate, Lucide icons, and TanStack Query. Recharts is planned for analytics. The backend uses typed Python and native Worker APIs through Pywrangler and uv. The [engineering guide](engineering.md) covers tooling, and [ADR 0001](adr/0001-single-worker-monorepo.md) explains the scope choices.
+The dashboard uses React, strict TypeScript, and Vite. Tailwind maps shared CSS variables to product tokens, local shadcn/ui-style primitives retain native form and link semantics, and Lucide supplies icons. The links feature owns the API decoder, query hooks, form, listing, and row actions. TanStack Query owns server state and refetches on return to the dashboard. Recharts is planned for analytics. The backend uses typed Python and native Worker APIs through Pywrangler and uv. The [engineering guide](engineering.md) covers tooling.
 
 ## Request routing
 
@@ -16,7 +16,7 @@ The shell uses React, strict TypeScript, and Vite. The dashboard will add Tailwi
 | Production-like local | The Worker serves the compiled dashboard and assets, API, and redirects on one origin. | Cloudflare Static Assets and the same local D1 binding and persistence mechanism. Use this mode for final integration and browser verification. |
 | Optional deployment | A single public Worker origin serves the compiled frontend, API, and redirects. | A distinct remote D1 database. Deployment requires owner approval. |
 
-The shell lives at `/` and compiled assets live under `/assets/`. The Vite proxy forwards API and other non-asset navigation paths, including malformed short codes, while leaving root, application modules, and HMR with Vite. Vite uses MPA mode so an unmatched request cannot trigger SPA fallback. The Worker serves known assets through its binding and owns redirect and API responses.
+The dashboard lives at `/` and compiled assets live under `/assets/`. The Vite proxy forwards API and other non-asset navigation paths, including malformed short codes, while leaving root, application modules, and HMR with Vite. Vite uses MPA mode so an unmatched request cannot trigger SPA fallback. The Worker serves known assets through its binding and owns redirect and API responses.
 
 Browser API calls use relative paths. Development configures the Vite origin explicitly with `PUBLIC_ORIGIN`. The direct Worker uses its request origin by default. Configure an explicit origin for a future public deployment. Configured origins require HTTP or HTTPS, an approved hostname form or IP literal, and an optional valid port. A single trailing slash is accepted. User information, additional path segments, queries, fragments, and ambiguous authority encodings are rejected. Origins use canonical host and port serialization. The Worker ignores forwarding headers.
 
@@ -24,7 +24,7 @@ Browser API calls use relative paths. Development configures the Vite origin exp
 
 | Method and path | Success | Behavior |
 | --- | --- | --- |
-| `POST /api/links` | `201` JSON | Accept a JSON string field `url`. Return the created link with count zero. |
+| `POST /api/links` | `201` JSON | Require `application/json` and a string `url`. An explicit browser origin must equal the configured or direct public origin. Return the created link with count zero. |
 | `GET /api/links` | `200` JSON | Return all persisted links and total links and clicks. |
 | `GET /:shortCode` | `302` | Set `Location` and `Cache-Control: no-store` after a successful counter update. Unknown codes produce an HTTP 404 HTML page. |
 | `HEAD /:shortCode` | `302` | Return redirect headers without a body or counter update. Unknown codes return HTTP 404 without a body. |
@@ -32,7 +32,7 @@ Browser API calls use relative paths. Development configures the Vite origin exp
 
 Each link record contains `shortCode`, `originalUrl`, `shortUrl`, `clickCount`, and an RFC 3339 UTC `createdAt`. Listings sort by creation time descending and code ascending, and use one query plus in-memory totals over the returned records. Returning every link meets the challenge requirement. Response size and memory use grow linearly with link count. A larger installation would need a paginated contract. Analytics response fields remain planned.
 
-API errors use `{"error":{"code":"INVALID_URL","message":"Please enter a valid HTTP or HTTPS URL."}}` with an appropriate status. HTTP 400 covers invalid requests, 404 unknown API endpoints, 405 unsupported methods with `Allow`, 413 bodies over 8 KiB, and sanitized 500 or 503 server errors. The HTML short-link 404 shows a route back to the shell and omits untrusted input.
+API errors use `{"error":{"code":"INVALID_URL","message":"Please enter a valid HTTP or HTTPS URL."}}` with an appropriate status. HTTP 400 covers invalid requests, 403 explicitly untrusted origins, 404 unknown API endpoints, 405 unsupported methods with `Allow`, 413 bodies over 8 KiB, and 415 unsupported media types. Server errors use sanitized 500 or 503 responses. The branded short-link 404 offers a route back to the dashboard, keeps `Cache-Control: no-store`, and omits untrusted input.
 
 ## D1 schema and write paths
 

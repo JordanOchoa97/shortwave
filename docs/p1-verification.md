@@ -1,6 +1,12 @@
 # P1 backend verification
 
-P1 passed local verification on macOS arm64. GitHub Actions is configured for the Linux acceptance run. The owner supplied the criteria from [Issue #3](https://github.com/JordanOchoa97/shortwave/issues/3). Final merge approval depends on the hosted workflow and its Gitleaks job.
+P1 passed local verification on macOS arm64 and completed its hosted Linux acceptance gate before merge. [Issue #3](https://github.com/JordanOchoa97/shortwave/issues/3) · [P1 pull request](https://github.com/JordanOchoa97/shortwave/pull/4)
+
+## Hosted evidence provided by the owner
+
+The owner reported successful push, pull request, and post-merge main runs. ChatGPT independently inspected the PR logs through GitHub. They showed 99 backend tests passing in 0.43 seconds, 100 of 100 concurrent redirects, the count moving from 1 to 101, and restart persistence from 101 to 102. The review also confirmed Vite routing and HMR, sanitized database errors, listener shutdown, and zero Gitleaks findings. [Push CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47958432245) · [PR CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47958862581) · [Main CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47959100506) · [Engineering Review #003](https://github.com/JordanOchoa97/shortwave/pull/4#pullrequestreview-6232381086)
+
+During P2, Codex read Issue #3 and checked the job conclusions using the GitHub connector. The issue was closed and both jobs succeeded on all three runs. The log details above come from the earlier independent review.
 
 ## Environment and commands
 
@@ -34,4 +40,4 @@ Gitleaks and actionlint were downloaded from their official releases into the ig
 | Persistence | After the previous listener closed, a fresh Worker opened the same D1 state and returned the same short code, original URL, timestamp, and count. The full suite continued from 101 to 102 and the focused target from 1 to 2. Test listeners stopped after the runs. |
 | Secret scan | Gitleaks found no leaks after scoping one historical false positive to the exact P0 fingerprint for the public RFC WebSocket sample. The current HMR test generates its nonce at runtime. The scanner checks available Git history and every tracked or unignored candidate file. [RFC 6455](https://www.rfc-editor.org/rfc/rfc6455#section-1.2) |
 
-The local concurrency check establishes counter correctness for this scenario. Production abuse prevention, pagination, the dashboard and analytics, and browser end-to-end verification remain outside P1. GitHub Actions has yet to run on this branch.
+The concurrency check establishes counter correctness for the tested scenario. Production abuse prevention, pagination, the dashboard, analytics, and browser verification were outside P1.

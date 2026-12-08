@@ -11,6 +11,7 @@ exec env -i \
   XDG_CONFIG_HOME="$cache/config" \
   XDG_CACHE_HOME="$cache" \
   XDG_DATA_HOME="$cache/data" \
+  PLAYWRIGHT_BROWSERS_PATH="$cache/ms-playwright" \
   NETRC="$cache/netrc" \
   npm_config_userconfig=/dev/null \
   npm_config_globalconfig="$cache/npm-globalconfig" \

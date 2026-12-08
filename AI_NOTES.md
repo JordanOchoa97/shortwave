@@ -35,6 +35,13 @@ Record actual tool use, the decisions it affected, and the checks run. Keep exce
 - **Security finding** — The first Gitleaks run flagged the public RFC 6455 WebSocket handshake example in both P0 history and the reused verifier. The new runner uses a random nonce and the scan ignores only that exact historical fingerprint. The corrected history and candidate scans passed.
 - **Verification** — The [P1 report](docs/p1-verification.md) records the local test results and hosted acceptance gate. The P0 independent review and preparation time before the recorded P1 interval were unmeasured.
 
+### P2 dashboard and browser verification
+
+- **Tool and request** — Codex implemented the owner's request to test a real browser journey from an empty dashboard through creation, copying, redirecting, and returning to see persisted counts. The two review findings added media-type and origin checks and a branded 404. The GitHub connector confirmed Issue #3 was closed and the jobs in all three P1 runs succeeded. The P1 log details came from ChatGPT's earlier independent review. [P1 hosted evidence](docs/p1-verification.md#hosted-evidence-provided-by-the-owner)
+- **Actual mistakes and corrections** — A creation test exposed a stale read when the initial listing was still in flight. The creation flow now cancels the previous read before invalidating. Axe caught invalid grouping in the metrics definition list. Moving the label and value into direct pairs resolved it. The initial browser test tried to intercept the final external destination, but the redirect chain escaped the route handler. The suite now follows a real redirect to a test-only loopback destination. Chromium Headless Shell did not reproduce a real tab focus transition, so the suite uses full headless Chromium and asserts blur and focus with Playwright focus emulation disabled. A later focus check used programmatic focus after a mouse click and failed to demonstrate keyboard behavior. It now reaches the control with keyboard navigation before checking the ring and pressing Enter.
+- **Lint configuration correction** — The first Babel configuration used a syntax plugin that was bypassed when linting without a Babel config file. ESLint rejected the TSX. Direct TS and JSX parser options fixed the failure and removed the unused dependency.
+- **Verification** — The [P2 report](docs/p2-verification.md) records the local executions, screenshots, and pending P2 hosted checks and review.
+
 ## Work log
 
 Use observed start and end times for planning, implementation, and verification. Record substantial breaks separately and exclude them from active totals. Disclose unmeasured intervals. The repository initialization at 16:57:06 Mexico City time on December 7, 2026 establishes the start of Git history. The prior environment inspection and any earlier planning have no recorded duration.
@@ -45,6 +52,7 @@ Use observed start and end times for planning, implementation, and verification.
 | 2026-12-07, Mexico City | 17:53:45–18:09:25 | P0 baseline, upstream review, implementation, runtime verification, and documentation checks | None observed | 15 min 40 sec |
 | 2026-12-07, Mexico City | 18:12:55–18:18:08 | P0 pre-commit review, verifier correction, and failure-path verification | None observed | 5 min 13 sec |
 | 2026-12-07, Mexico City | 18:30:46–18:55:46 | P1 baseline, tests, implementation, CI, local verification, and self-review | None observed | 25 min 0 sec |
+| 2026-12-07, Mexico City | 19:06:38–19:39:35 | P2 baseline, upstream review, implementation, tests, CI, screenshot inspection, and self-review | None observed | 32 min 57 sec |
 
 Each interval starts at the first recorded check for that task. Lead-in, final handoff, and any architecture discussions or reviews without timestamps are outside the measured intervals.
 

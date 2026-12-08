@@ -22,6 +22,7 @@ from validation import (
     body_too_large,
     parse_creation,
     public_origin,
+    validate_creation_headers,
 )
 
 
@@ -108,6 +109,9 @@ class Default(WorkerEntrypoint):
         store = LinkStore(self.env.DB)
         if method == "GET":
             return json_response(summarize(await store.list(), origin))
+        validate_creation_headers(
+            request.headers.get("Content-Type"), request.headers.get("Origin"), origin
+        )
         destination = parse_creation(await read_body(request))
         if not URL.canParse(destination):
             return api_error(400, "INVALID_URL", INVALID_URL_MESSAGE)

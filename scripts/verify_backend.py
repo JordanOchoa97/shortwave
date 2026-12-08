@@ -17,7 +17,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
 from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from urllib.parse import quote
 
 LOOPBACK = "127.0.0.1"
@@ -205,12 +207,18 @@ def assert_error(response: Result, status: int, code: str) -> None:
     assert set(error) == {"code", "message"}, error
 
 
-def create(port: int, public_origin: str, destination: str = DESTINATION) -> dict:
+def create(
+    port: int,
+    public_origin: str,
+    destination: str = DESTINATION,
+    *,
+    headers: dict[str, str] | None = None,
+) -> dict:
     link = request(
         port,
         API,
         "POST",
-        {"Content-Type": "application/json"},
+        {"Content-Type": "application/json"} | (headers or {}),
         json.dumps({"url": destination}).encode(),
     ).json(201)
     assert set(link) == {
@@ -288,6 +296,8 @@ def check_missing(port: int, links: list[dict]) -> None:
             404, "text/html"
         )
         assert b"Short link not found" in result.body and b"<main>" in result.body
+        assert b"Back to Shortwave" in result.body and b">404<" in result.body
+        assert result.headers["cache-control"] == "no-store"
         head = request(port, missing, "HEAD", NAVIGATION).expect(404, "text/html")
         assert not head.body and head.headers["cache-control"] == "no-store"
     for endpoint in (
@@ -330,6 +340,23 @@ def check_core(port: int) -> tuple[dict, dict]:
         "links": [],
         "summary": {"totalLinks": 0, "totalClicks": 0},
     }
+    json_headers = {"Content-Type": "application/json"}
+    valid_body = json.dumps({"url": DESTINATION}).encode()
+    for headers, status, code in (
+        ({}, 415, "UNSUPPORTED_MEDIA_TYPE"),
+        ({"Content-Type": "text/plain"}, 415, "UNSUPPORTED_MEDIA_TYPE"),
+        (json_headers | {"Origin": "null"}, 403, "ORIGIN_NOT_ALLOWED"),
+        (
+            json_headers
+            | {
+                "Origin": "https://other.example",
+                "X-Forwarded-Host": f"127.0.0.1:{port}",
+            },
+            403,
+            "ORIGIN_NOT_ALLOWED",
+        ),
+    ):
+        assert_error(request(port, API, "POST", headers, valid_body), status, code)
     for body, code in (
         (b"{", "INVALID_JSON"),
         (b"null", "INVALID_REQUEST"),
@@ -337,10 +364,12 @@ def check_core(port: int) -> tuple[dict, dict]:
         (b'{"url":"ftp://example.com"}', "INVALID_URL"),
         (b'{"url":"https://example.com/%0d%0a"}', "INVALID_URL"),
     ):
-        assert_error(request(port, API, "POST", body=body), 400, code)
-    assert_error(request(port, API, "POST", body=b" " * 8193), 413, "REQUEST_TOO_LARGE")
+        assert_error(request(port, API, "POST", json_headers, body), 400, code)
     assert_error(
-        request(port, API, "POST", body=iter([b" " * 4096] * 3)),
+        request(port, API, "POST", json_headers, b" " * 8193), 413, "REQUEST_TOO_LARGE"
+    )
+    assert_error(
+        request(port, API, "POST", json_headers, iter([b" " * 4096] * 3)),
         413,
         "REQUEST_TOO_LARGE",
     )
@@ -350,7 +379,14 @@ def check_core(port: int) -> tuple[dict, dict]:
     assert listing(port)["summary"] == {"totalLinks": 0, "totalClicks": 0}
 
     first = create(port, origin(port))
-    other = create(port, origin(port))
+    other = create(
+        port,
+        origin(port),
+        headers={
+            "Content-Type": 'application/json; charset="utf-8"',
+            "Origin": origin(port),
+        },
+    )
     assert first["shortCode"] != other["shortCode"]
     before = listing(port)
     assert listing(port) == before
@@ -508,10 +544,26 @@ def verify(directory: Path, suite: str) -> None:
             ), links
             check_missing(vite_port, links)
             redirect(vite_port, other, "HEAD")
+            assert_error(
+                request(
+                    vite_port,
+                    API,
+                    "POST",
+                    {
+                        "Content-Type": "application/json",
+                        "Origin": origin(alternate_worker),
+                    },
+                    json.dumps({"url": DESTINATION}).encode(),
+                ),
+                403,
+                "ORIGIN_NOT_ALLOWED",
+            )
+            assert listing(vite_port)["links"] == links
             idn = create(
                 vite_port,
                 origin(vite_port),
                 "https://xn--bcher-kva.example/search?q=na%C3%AFve#caf%C3%A9",
+                headers={"Origin": origin(vite_port)},
             )
             redirect(vite_port, idn, "HEAD")
             assert listing(vite_port)["summary"]["totalLinks"] == 3
@@ -530,13 +582,106 @@ def verify(directory: Path, suite: str) -> None:
         wait_for(worker, worker_port, "/")
         assert_error(request(worker_port, API), 503, "SERVICE_UNAVAILABLE")
         assert_error(
-            request(worker_port, API, "POST", body=b'{"url":"https://example.com"}'),
+            request(
+                worker_port,
+                API,
+                "POST",
+                {"Content-Type": "application/json"},
+                body=b'{"url":"https://example.com"}',
+            ),
             503,
             "SERVICE_UNAVAILABLE",
         )
         unavailable = request(worker_port, "/absent", headers=NAVIGATION).expect(503)
         assert "location" not in unavailable.headers and b"SQL" not in unavailable.body
     print("Unavailable D1: sanitized HTTP 503 responses; no successful redirect.")
+
+
+class BrowserDestination(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        if self.path != "/shortwave-demo?from=browser":
+            self.send_error(404)
+            return
+        body = b"<title>Fixture destination</title><h1>Fixture destination</h1>"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, _format: str, *_args: object) -> None:
+        pass
+
+
+@contextmanager
+def browser_destination():
+    with ThreadingHTTPServer((LOOPBACK, 0), BrowserDestination) as fixture:
+        thread = Thread(target=fixture.serve_forever)
+        thread.start()
+        try:
+            yield origin(fixture.server_port)
+        finally:
+            fixture.shutdown()
+            thread.join(timeout=5)
+            assert not thread.is_alive()
+
+
+def verify_browser(directory: Path) -> None:
+    ports: set[int] = set()
+    while len(ports) < 3:
+        ports.add(available_port())
+    worker_port, dev_port, vite_port = sorted(ports)
+    state = str(directory / "browser-state")
+    dev_state = str(directory / "vite-state")
+    migrate(state)
+    migrate(dev_state)
+
+    with server(
+        directory / "browser-worker.log",
+        worker_port,
+        "start",
+        STATE_DIR=state,
+        WORKER_PORT=worker_port,
+    ) as worker:
+        wait_for(worker, worker_port, API)
+        with server(
+            directory / "browser-dev.log",
+            dev_port,
+            "dev-worker",
+            STATE_DIR=dev_state,
+            WORKER_PORT=dev_port,
+            VITE_PORT=vite_port,
+        ) as dev_worker:
+            wait_for(dev_worker, dev_port, API)
+            with server(
+                directory / "browser-vite.log",
+                vite_port,
+                "dev-frontend",
+                WORKER_PORT=dev_port,
+                VITE_PORT=vite_port,
+            ) as vite:
+                wait_for(vite, vite_port, "/")
+                with browser_destination() as destination:
+                    command = [
+                        "env",
+                        f"SHORTWAVE_E2E_ORIGIN={origin(worker_port)}",
+                        f"SHORTWAVE_VITE_ORIGIN={origin(vite_port)}",
+                        f"SHORTWAVE_DESTINATION_ORIGIN={destination}",
+                        "npm",
+                        "run",
+                        "e2e",
+                        "--workspace",
+                        "@shortwave/frontend",
+                    ]
+                    print(f"$ {shlex.join(command)}", flush=True)
+                    with process_group(command) as browser:
+                        status = browser.wait(timeout=180)
+                        if status:
+                            raise subprocess.CalledProcessError(status, command)
+                assert not is_listening(int(destination.rsplit(":", 1)[1]))
+    assert all(not is_listening(port) for port in ports), (
+        "Browser test services must stop"
+    )
 
 
 def exit_on_sigterm(signum: int, _frame: object) -> None:
@@ -550,14 +695,20 @@ if __name__ == "__main__":
         "integration",
         "concurrency",
         "persistence",
+        "e2e",
     }:
-        raise SystemExit("Use make integration, make concurrency, or make persistence.")
+        raise SystemExit(
+            "Use make integration, make concurrency, make persistence, or make e2e."
+        )
     signal.signal(signal.SIGTERM, exit_on_sigterm)
     Path(".local").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="backend-test-", dir=".local") as temporary:
         directory = Path(temporary).relative_to(Path.cwd())
         try:
-            verify(directory, sys.argv[1])
+            if sys.argv[1] == "e2e":
+                verify_browser(directory)
+            else:
+                verify(directory, sys.argv[1])
         except Exception:
             for log in sorted(directory.glob("*.log")):
                 print(f"--- {log.name} ---")

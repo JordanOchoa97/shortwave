@@ -13,6 +13,13 @@ INVALID_ESCAPE = re.compile(
 AUTHORITY = re.compile(r"(\[[0-9a-fA-F:.]+\]|[A-Za-z0-9.-]+)(?::([0-9]{1,5}))?")
 DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 IPV4_SUFFIX = re.compile(r"(?:[0-9]+|0x[0-9a-f]*)")
+HTTP_TOKEN = r"[!#$%&'*+.^_`|~0-9A-Za-z-]+"
+QUOTED_PARAMETER = r'"(?:[\t !#-\[\]-~]|\\[\t -~])*"'
+JSON_MEDIA_TYPE = re.compile(
+    rf"[ \t]*application/json(?:[ \t]*;[ \t]*{HTTP_TOKEN}="
+    rf"(?:{HTTP_TOKEN}|{QUOTED_PARAMETER}))*[ \t]*",
+    re.IGNORECASE,
+)
 
 
 class RequestError(ValueError):
@@ -28,6 +35,19 @@ def body_too_large() -> RequestError:
         f"The request body must be at most {MAX_BODY_BYTES} bytes.",
         413,
     )
+
+
+def validate_creation_headers(
+    content_type: str | None, origin: str | None, trusted_origin: str
+) -> None:
+    if content_type is None or not JSON_MEDIA_TYPE.fullmatch(content_type):
+        raise RequestError(
+            "UNSUPPORTED_MEDIA_TYPE", "Send an application/json request.", 415
+        )
+    if origin is not None and origin != trusted_origin:
+        raise RequestError(
+            "ORIGIN_NOT_ALLOWED", "This request origin is not allowed.", 403
+        )
 
 
 def _validate_host(host: str) -> None:
