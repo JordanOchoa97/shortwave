@@ -28,6 +28,13 @@ Record actual tool use, the decisions it affected, and the checks run. Keep exce
 - **Finding and correction** — The original verifier waited for the Make process, which could exit before its Worker. Codex added process-group cleanup, confirmed the previous listener closes before restart, and made the verifier exit on SIGTERM through its cleanup path. The verifier also rejects startup with assertions disabled.
 - **Verification** — Locked setup and the full compatibility suite passed again. Deliberate startup and readiness failures, an occupied port, and SIGTERM during real Worker startup all behaved as expected. The candidate-file scan found no known credential patterns, host home paths, or generated artifacts.
 
+### P1 core backend and CI
+
+- **Tool and request** — Codex implemented the core Worker, product migration, reusable integration runner, and initial CI. The owner supplied S-005–S-008 and the Issue #3 gate. The linked GitHub records were inaccessible through the public fetch, so the supplied criteria guided implementation. [Issue #3](https://github.com/JordanOchoa97/shortwave/issues/3)
+- **Actual mistakes and corrections** — The first JSON validator inherited Python's permissive `NaN` parsing and the origin validator retained zero-padded default ports. New tests failed on both cases. The corrected decoder and canonical origin handling passed. A back-to-back test command exposed a false port collision in the inherited preflight after shutdown. The runner now checks for a live listener on fixed ports, so TCP `TIME_WAIT` does not block the following suite.
+- **Security finding** — The first Gitleaks run flagged the public RFC 6455 WebSocket handshake example in both P0 history and the reused verifier. The new runner uses a random nonce and the scan ignores only that exact historical fingerprint. The corrected history and candidate scans passed.
+- **Verification** — The [P1 report](docs/p1-verification.md) records the local test results and hosted acceptance gate. The P0 independent review and preparation time before the recorded P1 interval were unmeasured.
+
 ## Work log
 
 Use observed start and end times for planning, implementation, and verification. Record substantial breaks separately and exclude them from active totals. Disclose unmeasured intervals. The repository initialization at 16:57:06 Mexico City time on December 7, 2026 establishes the start of Git history. The prior environment inspection and any earlier planning have no recorded duration.
@@ -37,6 +44,7 @@ Use observed start and end times for planning, implementation, and verification.
 | 2026-12-07, Mexico City | 17:32:09–17:38:38 | Baseline inspection, source review, foundation drafting, and document checks | None observed | 6 min 29 sec |
 | 2026-12-07, Mexico City | 17:53:45–18:09:25 | P0 baseline, upstream review, implementation, runtime verification, and documentation checks | None observed | 15 min 40 sec |
 | 2026-12-07, Mexico City | 18:12:55–18:18:08 | P0 pre-commit review, verifier correction, and failure-path verification | None observed | 5 min 13 sec |
+| 2026-12-07, Mexico City | 18:30:46–18:55:46 | P1 baseline, tests, implementation, CI, local verification, and self-review | None observed | 25 min 0 sec |
 
 Each interval starts at the first recorded check for that task. Lead-in, final handoff, and any architecture discussions or reviews without timestamps are outside the measured intervals.
 

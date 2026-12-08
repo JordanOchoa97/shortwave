@@ -1,12 +1,12 @@
 WORKER_PORT ?= 8787
 VITE_PORT ?= 5173
-STATE_DIR ?= .wrangler/compatibility
+STATE_DIR ?= .wrangler/shortwave
 
 export WORKER_PORT VITE_PORT STATE_DIR PUBLIC_ORIGIN DEFAULT_PUBLIC_ORIGIN
 
 resolve_state = state="$$STATE_DIR"; case "$$state" in /*) ;; *) state="$$PWD/$$state";; esac
 
-.PHONY: setup migrate dev-worker dev-frontend build start compatibility
+.PHONY: setup migrate dev-worker dev-frontend build start lint typecheck test-backend integration concurrency persistence security verify
 
 setup:
 	sh scripts/local-env.sh npm ci --no-audit --no-fund
@@ -31,5 +31,20 @@ start dev-worker: build
 	sh ../scripts/local-env.sh env npm_config_offline=true uv run --locked pywrangler dev --config wrangler.jsonc --local \
 		--ip 127.0.0.1 --port "$$WORKER_PORT" --inspector-port 0 --persist-to "$$state" "$$@"
 
-compatibility:
-	+sh scripts/local-env.sh env WORKER_PORT="$$WORKER_PORT" VITE_PORT="$$VITE_PORT" python3 -I -B scripts/verify_compatibility.py
+lint:
+	cd backend && sh ../scripts/local-env.sh uv run --locked ruff check --config pyproject.toml src tests ../scripts
+
+typecheck:
+	cd backend && sh ../scripts/local-env.sh uv run --locked mypy src tests
+	sh scripts/local-env.sh tsc --project frontend/tsconfig.json
+
+test-backend:
+	cd backend && sh ../scripts/local-env.sh uv run --locked pytest
+
+integration concurrency persistence:
+	+sh scripts/local-env.sh env WORKER_PORT="$$WORKER_PORT" VITE_PORT="$$VITE_PORT" python3 -I -B scripts/verify_backend.py $@
+
+security:
+	sh scripts/local-env.sh python3 -I -B scripts/scan_secrets.py
+
+verify: lint typecheck test-backend integration security

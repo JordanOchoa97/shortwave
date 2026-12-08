@@ -1,22 +1,22 @@
 # Requirements traceability
 
-Update a row after its full acceptance check runs and cite the result. The [P0 report](compatibility.md) also records fixture evidence for D1 migrations and counters, proxy and asset routing, and origins. The corresponding product requirements remain pending. The [development plan](plan.md) defines the stages.
+Update a row after its full acceptance check runs and cite the result. [P1 verification](p1-verification.md) records local core backend evidence. Requirements that still depend on the dashboard, analytics, or complete hosted CI remain pending. The [development plan](plan.md) defines the stages.
 
 | ID | Requirement and acceptance evidence | Stage | Status |
 | --- | --- | --- | --- |
 | SW-01 | Start a Python Worker with official Cloudflare tools. Record compatible tools and a repeatable local command. | P0 | [Verified in P0](compatibility.md) |
-| SW-02 | Apply versioned D1 migrations using the same configuration and persistent state as local Worker modes. Prove the Worker sees the migrated schema. | P0, P1 | Pending |
-| SW-03 | Create a link from a valid URL with HTTP 201, a short URL, UTC creation time, and zero clicks. Verify the response and stored record. | P1 | Pending |
+| SW-02 | Apply versioned D1 migrations using the same configuration and persistent state as local Worker modes. Prove the Worker sees the migrated schema. | P0, P1 | [Verified locally](p1-verification.md) |
+| SW-03 | Create a link from a valid URL with HTTP 201, a short URL, UTC creation time, and zero clicks. Verify the response and stored record. | P1 | [Verified locally](p1-verification.md) |
 | SW-04 | List every stored link with the original URL, short code, short URL, and click count. Verify through the API and the dashboard. | P1, P2 | Pending |
-| SW-05 | Enforce cryptographically generated, database-unique codes with bounded collision retries. Verify duplicate destinations receive independent codes. | P1 | Pending |
-| SW-06 | Validate URLs on the server and reject invalid, ambiguous, credential-bearing, and unsupported protocol input with useful, structured errors. Verify the backend never fetches destinations to validate them. | P1 | Pending |
-| SW-07 | GET a known code and receive HTTP 302, the correct `Location`, and `Cache-Control: no-store`. Verify exactly one lifetime increment per successful GET and no increment from HEAD. | P1 | Pending |
-| SW-08 | GET an unknown code and receive a clear HTTP 404 HTML page in both local modes. Verify API failures use JSON with stable error codes and appropriate statuses. | P1, P2 | Pending |
-| SW-09 | Persist links and clicks in D1. Create a link and count clicks, stop the real Worker, restart with the same state, and verify the original record and count. | P1 | Pending |
-| SW-10 | Use parameterized SQL and atomic increments. Issue concurrent GETs and verify the exact persisted count delta with no lost increments. | P1 | Pending |
+| SW-05 | Enforce cryptographically generated, database-unique codes with bounded collision retries. Verify duplicate destinations receive independent codes. | P1 | [Verified locally](p1-verification.md) |
+| SW-06 | Validate URLs on the server and reject invalid, ambiguous, credential-bearing, and unsupported protocol input with useful, structured errors. Verify the backend never fetches destinations to validate them. | P1 | [Verified locally](p1-verification.md) |
+| SW-07 | GET a known code and receive HTTP 302, the correct `Location`, and `Cache-Control: no-store`. Verify exactly one lifetime increment per successful GET and no increment from HEAD. | P1 | [Verified locally](p1-verification.md) |
+| SW-08 | GET an unknown code and receive a clear HTTP 404 HTML page in both local modes. Verify API failures use JSON with stable error codes and appropriate statuses. | P1, P2 | [Verified locally](p1-verification.md) |
+| SW-09 | Persist links and clicks in D1. Create a link and count clicks, stop the real Worker, restart with the same state, and verify the original record and count. | P1 | [Verified locally](p1-verification.md) |
+| SW-10 | Use parameterized SQL and atomic increments. Issue concurrent GETs and verify the exact persisted count delta with no lost increments. | P1 | [Verified locally](p1-verification.md) |
 | SW-11 | Serve the dashboard and HMR through Vite. Proxy relative API and short-code paths without intercepting assets or converting redirect and 404 responses to HTML 200. | P0, P2 | Pending |
 | SW-12 | Serve the compiled frontend, API, and redirects from one production-like Worker. Use the same D1 mechanism and verify the final product against this mode. | P0, P2, P4 | Pending |
-| SW-13 | Support configurable ports and trustworthy origins. Verify generated URLs through Vite and direct Worker requests with default and overridden settings. | P0, P2 | Pending |
+| SW-13 | Support configurable ports and trustworthy origins. Verify generated URLs through Vite and direct Worker requests with default and overridden settings. | P0, P2 | [Verified locally](p1-verification.md) |
 | SW-14 | Ship a consistent, responsive dashboard with a header, URL form, every link, and real total links and clicks. Review mobile and desktop views and long URLs. | P2 | Pending |
 | SW-15 | Handle loading, empty, success, and error states. Verify invalid URL, request failure, and clipboard failure feedback in the frontend. | P2 | Pending |
 | SW-16 | Provide copy and open actions. Invalidate server data after creation and refresh counts on return. Verify the end-to-end flow in a browser. | P2 | Pending |

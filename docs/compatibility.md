@@ -2,6 +2,8 @@
 
 **Verdict — PASS on macOS arm64.** The compatibility fixture ran on Cloudflare's local Python Worker and D1 runtime. The product dashboard, link creation, and analytics remain planned.
 
+This historical report records the commands and results at the P0 merge. Use the [current README](../README.md) and [P1 verification report](p1-verification.md) for the product commands.
+
 ## Versions observed
 
 | Layer | Installed and exercised |

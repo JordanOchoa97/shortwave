@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  "name": "shortwave-compatibility",
+  "name": "shortwave",
   "main": "src/entry.py",
   // Keep the Worker on the documented Python 3.13 compatibility window.
   "compatibility_date": "2026-09-07",
@@ -15,10 +15,10 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "shortwave-compatibility",
-      // A fixture ID for local D1 only.
-      "database_id": "00000000-0000-4000-8000-000000000001",
-      "migrations_dir": "migrations"
+      "database_name": "shortwave",
+      // Local product ID, separate from the archived compatibility database.
+      "database_id": "00000000-0000-4000-8000-000000000002",
+      "migrations_dir": "migrations/product"
     }
   ]
 }
