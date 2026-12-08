@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { Component, lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../ui";
 import { ApiError, type LinkAnalytics, type ShortLink } from "./api";
 import { formatDay } from "./dates";
@@ -8,6 +8,20 @@ import { useAnalytics } from "./queries";
 
 const ActivityChart = lazy(() => import("./ActivityChart"));
 const averageFormat = new Intl.NumberFormat("en", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+class ChartErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed
+      ? <p className="analytics-status" role="status">Chart unavailable. Daily counts are available below. Reload this page to try the chart again.</p>
+      : this.props.children;
+  }
+}
 
 function Activity({ data }: { data: LinkAnalytics }) {
   return (
@@ -22,9 +36,11 @@ function Activity({ data }: { data: LinkAnalytics }) {
         <span>UTC</span>
       </div>
       {data.dailyAverage === 0 && <p className="section-description">No clicks in this period.</p>}
-      <div className="activity-chart" role="group" aria-label="Daily clicks bar chart">
-        <Suspense fallback={null}><ActivityChart days={data.dailyClicks} /></Suspense>
-      </div>
+      <ChartErrorBoundary>
+        <div className="activity-chart" role="group" aria-label="Daily clicks bar chart">
+          <Suspense fallback={null}><ActivityChart days={data.dailyClicks} /></Suspense>
+        </div>
+      </ChartErrorBoundary>
       <table className="activity-data" aria-label="Daily click counts in UTC">
         <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Clicks</th></tr></thead>
         <tbody>

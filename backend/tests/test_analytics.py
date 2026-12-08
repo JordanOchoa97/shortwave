@@ -69,8 +69,25 @@ def test_recent_activity_excludes_older_days_and_uses_all_seven_buckets() -> Non
     assert [day["clickCount"] for day in result["dailyClicks"]] == [3, 0, 0, 2, 0, 0, 4]
 
 
+def test_utc_rollover_reclassifies_today_without_changing_persisted_counts() -> None:
+    before = utc_date(datetime.fromisoformat("2026-12-31T23:59:59.999999Z"))
+    after = utc_date(datetime.fromisoformat("2027-01-01T00:00:00Z"))
+    persisted = {"2026-12-31": 1, "2026-12-25": 6}
+    earlier = link_analytics("abc123", 20, before, persisted)
+    later = link_analytics("abc123", 20, after, persisted)
+    assert earlier["totalClicks"] == later["totalClicks"] == 20
+    assert earlier["clicksToday"] == 1 and later["clicksToday"] == 0
+    assert earlier["dailyAverage"] == 1 and later["dailyAverage"] == 1 / 7
+    assert later["dailyClicks"][-2:] == [
+        {"date": "2026-12-31", "clickCount": 1},
+        {"date": "2027-01-01", "clickCount": 0},
+    ]
+
+
 @pytest.mark.parametrize("known", [True, False])
-def test_store_distinguishes_known_inactive_and_unknown_without_writing(known: bool) -> None:
+def test_store_distinguishes_known_inactive_and_unknown_without_writing(
+    known: bool,
+) -> None:
     db = Mock()
     rows = [{"lifetime": 12, "day": None, "daily": None}] if known else []
     statement = db.prepare.return_value.bind.return_value

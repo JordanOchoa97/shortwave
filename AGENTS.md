@@ -6,7 +6,7 @@ Shortwave is a URL shortener built for the Senior Fullstack Engineer AI-Assisted
 
 - Read the [product specification](docs/product.md) and [requirements matrix](docs/requirements.md) for the product scope and evidence required to close each requirement.
 - Use the [architecture](docs/architecture.md) and [ADRs](docs/adr/) for the proposed API, storage, routing, and trade-offs. Check upstream documentation and verify locally before pinning versions or relying on a configuration option.
-- Use the [development plan](docs/plan.md) for current progress and priorities. [P1](docs/p1-verification.md) and [P2](docs/p2-verification.md) completed their hosted gates. Review the [P3 analytics evidence](docs/p3-verification.md) for migration, rollback, browser checks, and remaining release work.
+- Use the [development plan](docs/plan.md) for current progress. The [P3 report](docs/p3-verification.md) records the last completed hosted gate. The [P4 report](docs/p4-verification.md) records release verification and [the owner checklist](docs/submission.md) tracks the remaining delivery actions.
 - Follow the [engineering guide](docs/engineering.md) for configuration, security, testing, CI, and evidence. The [README](README.md) describes the current runnable state.
 
 ## Working agreement

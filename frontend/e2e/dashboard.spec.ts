@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { LinkAnalytics, LinksResponse, ShortLink } from "../src/features/links/api";
+import { expectedUtcWindow, utcDaysBetween } from "./utc-window";
 
 const destination = "https://example.com/shortwave-demo?from=browser#details";
 const screenshots = "../.local/playwright/screenshots";
@@ -25,17 +26,57 @@ function totals(page: Page) {
   return page.getByRole("definition");
 }
 
-async function checkAnalytics(page: Page, code: string, count: number) {
+async function expectTotals(page: Page, links: number, clickDays: string[], readStarted = Date.now()) {
+  await expect.poll(async () => {
+    const [totalLinks, totalClicks, clicksToday] = await totals(page).allTextContents();
+    const todayOptions = utcDaysBetween(readStarted, Date.now());
+    const allowed = todayOptions.flatMap((day) => clickDays.map((click) => String(Number(day === click))));
+    return [totalLinks, totalClicks, (clickDays.length ? allowed : ["0"]).includes(clicksToday)];
+  }).toEqual([String(links), clickDays.length ? "1" : "0", true]);
+}
+
+async function checkAnalytics(page: Page, code: string, activate: () => Promise<void>, clickDays: string[] = [], chartAvailable = true) {
+  const started = Date.now();
+  const [response] = await Promise.all([
+    page.waitForResponse((reply) => new URL(reply.url()).pathname === `/api/links/${code}/analytics` && reply.request().method() === "GET"),
+    activate(),
+  ]);
+  expect(response.status()).toBe(200);
+  const result: LinkAnalytics = await response.json();
+  const today = result.dailyClicks.at(-1)?.date;
+  expect(utcDaysBetween(started, Date.now())).toContain(today);
+  const recorded = result.dailyClicks.find((day) => day.clickCount > 0)?.date;
+  if (clickDays.length) expect(clickDays).toContain(recorded);
+  else expect(recorded).toBeUndefined();
+  const counts = recorded ? { [recorded]: 1 } : {};
+  const window = expectedUtcWindow(today!, counts);
+  expect(result).toEqual({ shortCode: code, totalClicks: clickDays.length ? 1 : 0, timezone: "UTC", ...window });
+
   const dialog = page.getByRole("dialog", { name: "Link analytics" });
   await expect(dialog).toContainText(code);
-  await expect(dialog.getByRole("definition")).toHaveText([String(count), String(count), (count / 7).toFixed(1)]);
   const data = dialog.getByRole("table", { name: "Daily click counts in UTC" });
-  await expect(data.getByRole("cell")).toHaveText(["0", "0", "0", "0", "0", "0", String(count)]);
-  const dates = await data.locator("time").evaluateAll((elements) => elements.map((element) => (element as HTMLTimeElement).dateTime));
-  const last = Date.parse(`${dates.at(-1)}T00:00:00Z`);
-  expect(dates).toEqual(Array.from({ length: 7 }, (_, index) => new Date(last - (6 - index) * 86_400_000).toISOString().slice(0, 10)));
-  await expect(dialog.locator(".recharts-surface")).toBeVisible();
-  return dialog;
+  await expect(data).toBeVisible();
+  // The UTC timer may update the dialog after the captured API reply and before the DOM is read.
+  await expect.poll(async () => {
+    const rendered = await dialog.evaluate((modal) => ({
+      values: Array.from(modal.querySelectorAll("dd"), (value) => value.textContent),
+      days: Array.from(modal.querySelectorAll("tbody tr"), (row) => ({
+        date: row.querySelector("time")?.dateTime,
+        count: row.querySelector("td")?.textContent,
+      })),
+    }));
+    return utcDaysBetween(started, Date.now()).some((day) => {
+      const visible = expectedUtcWindow(day, counts);
+      const [lifetime, clicksToday, average] = rendered.values;
+      return lifetime === String(result.totalClicks) && clicksToday === String(visible.clicksToday)
+        && average === visible.dailyAverage.toFixed(1) && rendered.days.length === 7
+        && visible.dailyClicks.every(({ date, clickCount }, index) => (
+          rendered.days[index].date === date && rendered.days[index].count === String(clickCount)
+        ));
+    });
+  }).toBe(true);
+  if (chartAvailable) await expect(dialog.locator(".recharts-surface")).toBeVisible();
+  return { dialog, recorded };
 }
 
 test("real Worker dashboard and redirect journey, with mobile and 404 checks", async ({ page, context, browser, baseURL }) => {
@@ -83,8 +124,7 @@ test("real Worker dashboard and redirect journey, with mobile and 404 checks", a
 
   const analyticsButton = row.getByRole("button", { name: `View analytics for ${link.shortCode}` });
   await analyticsButton.focus();
-  await page.keyboard.press("Enter");
-  const emptyDialog = await checkAnalytics(page, link.shortCode, 0);
+  const { dialog: emptyDialog } = await checkAnalytics(page, link.shortCode, () => page.keyboard.press("Enter"));
   await expect(emptyDialog.getByText("No clicks in this period.")).toBeVisible();
   const close = emptyDialog.getByRole("button", { name: "Close analytics" });
   await expect(close).toBeFocused();
@@ -103,11 +143,13 @@ test("real Worker dashboard and redirect journey, with mobile and 404 checks", a
   // Playwright defaults to treating each tab as focused. Use Chromium's actual tab focus.
   const dashboardSession = await context.newCDPSession(page);
   await dashboardSession.send("Emulation.setFocusEmulationEnabled", { enabled: false });
+  const redirectStarted = Date.now();
   const [popup, redirect] = await Promise.all([
     page.waitForEvent("popup"),
     context.waitForEvent("response", (response) => response.url() === link.shortUrl && response.status() === 302),
     row.getByRole("link", { name: `Open short link ${link.shortCode} in a new tab` }).click(),
   ]);
+  const redirectDays = utcDaysBetween(redirectStarted, Date.now());
   expect(redirect.headers().location).toBe(localDestination);
   await expect(popup.getByRole("heading", { name: "Fixture destination" })).toBeVisible();
   const popupSession = await context.newCDPSession(popup);
@@ -116,14 +158,19 @@ test("real Worker dashboard and redirect journey, with mobile and 404 checks", a
   await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
   const refresh = page.waitForResponse((response) => response.request().method() === "GET"
     && new URL(response.url()).pathname === "/api/links" && response.ok());
+  const refreshStarted = Date.now();
   await popup.close();
   await page.bringToFront();
-  await refresh;
+  const refreshed: LinksResponse = await (await refresh).json();
+  const refreshDays = utcDaysBetween(refreshStarted, Date.now());
+  expect(refreshed.summary.totalLinks).toBe(1);
+  expect(refreshed.summary.totalClicks).toBe(1);
   await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
-  await expect(totals(page)).toHaveText(["1", "1", "1"]);
+  await expectTotals(page, 1, redirectDays, refreshStarted);
   await capture(page, "desktop-populated.png");
-  await analyticsButton.click();
-  const populatedDialog = await checkAnalytics(page, link.shortCode, 1);
+  const { dialog: populatedDialog, recorded } = await checkAnalytics(page, link.shortCode, () => analyticsButton.click(), redirectDays);
+  const clickDays = [recorded!];
+  expect(refreshDays.map((day) => Number(day === recorded))).toContain(refreshed.summary.clicksToday);
   await capture(page, "desktop-analytics-populated.png");
   await checkAccessibility(page);
   await populatedDialog.getByRole("button", { name: "Close analytics" }).click();
@@ -134,7 +181,7 @@ test("real Worker dashboard and redirect journey, with mobile and 404 checks", a
   await expect(input).toHaveValue("https://example.com/trailing-space ");
   await expect(page.getByRole("alert")).toContainText("Remove spaces");
   await expect(page.getByText("Short link created")).not.toBeVisible();
-  await expect(totals(page)).toHaveText(["1", "1", "1"]);
+  await expectTotals(page, 1, clickDays);
   await expect(input).toHaveCSS("outline-color", "rgb(165, 29, 40)");
   await capture(page, "validation-error.png");
   await checkAccessibility(page);
@@ -150,13 +197,15 @@ test("real Worker dashboard and redirect journey, with mobile and 404 checks", a
   const back = page.getByRole("link", { name: "Back to Shortwave" });
   await expect(back).toBeFocused();
   await expect(back).toHaveCSS("outline-style", "solid");
-  await page.keyboard.press("Enter");
-  await expect(totals(page)).toHaveText(["1", "1", "1"]);
+  const backStarted = Date.now();
+  await Promise.all([page.waitForURL("/"), page.keyboard.press("Enter")]);
+  await expectTotals(page, 1, clickDays, backStarted);
+  const reloadStarted = Date.now();
   await page.reload();
   await expect(page.getByRole("table")).toContainText(link.shortUrl);
-  await expect(totals(page)).toHaveText(["1", "1", "1"]);
-  await analyticsButton.click();
-  await (await checkAnalytics(page, link.shortCode, 1)).getByRole("button", { name: "Close analytics" }).click();
+  await expectTotals(page, 1, clickDays, reloadStarted);
+  const reloaded = await checkAnalytics(page, link.shortCode, () => analyticsButton.click(), clickDays);
+  await reloaded.dialog.getByRole("button", { name: "Close analytics" }).click();
 
   const anotherDestination = `${fixture}/another-link`;
   await input.fill(anotherDestination);
@@ -165,8 +214,24 @@ test("real Worker dashboard and redirect journey, with mobile and 404 checks", a
     page.getByRole("button", { name: "Shorten link" }).click(),
   ]);
   const another: ShortLink = await anotherResponse.json();
-  await page.getByRole("button", { name: `View analytics for ${another.shortCode}` }).click();
-  await (await checkAnalytics(page, another.shortCode, 0)).getByRole("button", { name: "Close analytics" }).click();
+  const otherRow = page.getByRole("table").getByRole("row").filter({ hasText: another.shortUrl });
+  const otherCopy = otherRow.getByRole("button", { name: `Copy short link ${another.shortCode}` });
+  await expect(otherCopy).toBeVisible();
+  const beforeCopy = await otherCopy.boundingBox();
+  const neighborBefore = await row.boundingBox();
+  await otherCopy.click();
+  const copied = otherRow.getByRole("status");
+  await expect(copied).toHaveText("Copied");
+  expect(await otherCopy.boundingBox()).toEqual(beforeCopy);
+  expect(await row.boundingBox()).toEqual(neighborBefore);
+  const feedback = (await copied.boundingBox())!;
+  const bounds = (await otherRow.boundingBox())!;
+  const header = (await page.getByRole("columnheader", { name: "Actions" }).boundingBox())!;
+  expect(feedback.y).toBeGreaterThanOrEqual(Math.max(bounds.y, header.y + header.height));
+  expect(feedback.y + feedback.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+  await capture(page, "desktop-copy-feedback.png");
+  const other = await checkAnalytics(page, another.shortCode, () => otherRow.getByRole("button", { name: `View analytics for ${another.shortCode}` }).click());
+  await other.dialog.getByRole("button", { name: "Close analytics" }).click();
 
   const mobile = await browser.newContext({
     baseURL, viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
@@ -174,16 +239,17 @@ test("real Worker dashboard and redirect journey, with mobile and 404 checks", a
   });
   try {
     const mobilePage = await mobile.newPage();
+    const mobileStarted = Date.now();
     await mobilePage.goto("/");
-    await expect(totals(mobilePage)).toHaveText(["2", "1", "1"]);
+    await expectTotals(mobilePage, 2, clickDays, mobileStarted);
     await expect(mobilePage.getByRole("table")).toContainText(localDestination);
     const copy = mobilePage.getByRole("button", { name: `Copy short link ${link.shortCode}` });
     expect((await copy.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await noOverflow(mobilePage);
     await capture(mobilePage, "mobile-populated.png");
     await checkAccessibility(mobilePage);
-    await mobilePage.getByRole("button", { name: `View analytics for ${link.shortCode}` }).click();
-    const mobileDialog = await checkAnalytics(mobilePage, link.shortCode, 1);
+    const { dialog: mobileDialog } = await checkAnalytics(mobilePage, link.shortCode,
+      () => mobilePage.getByRole("button", { name: `View analytics for ${link.shortCode}` }).click(), clickDays);
     await capture(mobilePage, "mobile-analytics.png", false);
     await checkAccessibility(mobilePage);
     for (const [width, height] of [[320, 740], [1024, 768]]) {
@@ -199,10 +265,11 @@ test("real Worker dashboard and redirect journey, with mobile and 404 checks", a
 
 test("responsive stress at 1440, 1024, 390, and 320 pixels", async ({ page, baseURL }) => {
   const long = `https://example.com/${"long-segment-".repeat(49)}?ref=layout`;
+  const longOrigin = `https://${"long-public-origin-label.".repeat(8)}example.test:8443`;
   const links: ShortLink[] = Array.from({ length: 32 }, (_, index) => {
     const shortCode = `ui${index.toString().padStart(4, "0")}`;
     return {
-      shortCode, shortUrl: `${baseURL}/${shortCode}`, originalUrl: index === 0 ? long : destination,
+      shortCode, shortUrl: `${index === 0 ? longOrigin : baseURL}/${shortCode}`, originalUrl: index === 0 ? long : destination,
       clickCount: index === 0 ? 123_456_789_012 : 0, createdAt: "2026-12-07T18:00:00Z",
     };
   });
@@ -243,6 +310,16 @@ test("responsive stress at 1440, 1024, 390, and 320 pixels", async ({ page, base
   await expect(dialog.locator(".recharts-surface")).toBeVisible();
   await expect.poll(() => dialog.evaluate((modal) => modal.scrollWidth - modal.clientWidth)).toBe(0);
   await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new DOMException("Denied")) } });
+  });
+  await page.getByRole("button", { name: "Copy short link ui0000" }).click();
+  const manual = page.getByRole("textbox", { name: "Short URL to copy for ui0000" });
+  for (let index = 0; index < 3; index += 1) await page.keyboard.press("Tab");
+  await expect(manual).toBeFocused();
+  expect(await manual.evaluate((field: HTMLInputElement) => field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0)))
+    .toBe(`${longOrigin}/ui0000`);
+  await noOverflow(page);
 });
 
 test("Vite dashboard uses the trusted origin and handles clipboard rejection and genuine 404", async ({ page }) => {
@@ -261,10 +338,12 @@ test("Vite dashboard uses the trusted origin and handles clipboard rejection and
   const open = row.getByRole("link", { name: /Open short link/ });
   await expect(open).toHaveAttribute("href", new RegExp(`^${vite.replaceAll(".", "\\.")}/[A-Za-z0-9]{6}$`));
   await row.getByRole("button", { name: /Copy short link/ }).click();
-  await expect(row.getByRole("status")).toContainText("Select the short URL");
+  const fallback = page.getByRole("row").filter({ has: page.getByRole("textbox", { name: /Short URL to copy/ }) });
+  await expect(fallback.getByRole("status")).toContainText("Select the short URL");
   for (let index = 0; index < 3; index += 1) await page.keyboard.press("Tab");
-  const manual = row.getByRole("textbox", { name: /Short URL to copy/ });
+  const manual = fallback.getByRole("textbox", { name: /Short URL to copy/ });
   await expect(manual).toBeFocused();
+  expect((await manual.boundingBox())?.width).toBeGreaterThan(480);
   const url = await open.getAttribute("href");
   expect(await manual.evaluate((field: HTMLInputElement) => field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0))).toBe(url);
   await capture(page, "clipboard-fallback.png");
@@ -273,12 +352,33 @@ test("Vite dashboard uses the trusted origin and handles clipboard rejection and
   await noOverflow(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(totals(page)).toHaveText(["1", "0", "0"]);
-  await row.getByRole("button", { name: /View analytics/ }).click();
-  const dialog = await checkAnalytics(page, url!.split("/").at(-1)!, 0);
+  const { dialog } = await checkAnalytics(page, url!.split("/").at(-1)!, () => row.getByRole("button", { name: /View analytics/ }).click());
   await dialog.getByRole("button", { name: "Close analytics" }).click();
   const missing = await page.goto(`${vite}/invalid-length?via=vite`);
   expect(missing?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Short link not found" })).toBeVisible();
   await page.getByRole("link", { name: "Back to Shortwave" }).click();
   await expect(totals(page)).toHaveText(["1", "0", "0"]);
+});
+
+test("a failed chart import leaves real analytics and the dashboard usable", async ({ page }) => {
+  const created = await page.request.post("/api/links", { data: { url: destination } });
+  expect(created.status()).toBe(201);
+  const link: ShortLink = await created.json();
+  const started = Date.now();
+  const redirect = await page.request.get(link.shortUrl, { maxRedirects: 0 });
+  expect(redirect.status()).toBe(302);
+  const readDays = utcDaysBetween(started, Date.now());
+  await page.route(/\/assets\/ActivityChart-[^/]+\.js$/, (route) => route.abort("failed"));
+
+  await page.goto("/");
+  const opener = page.getByRole("button", { name: `View analytics for ${link.shortCode}` });
+  const { dialog } = await checkAnalytics(page, link.shortCode, () => opener.click(), readDays, false);
+  await expect(dialog.getByRole("status")).toHaveText(/Chart unavailable.*Reload this page/);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await checkAccessibility(page);
+  await capture(page, "chart-unavailable.png");
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Destination URL" })).toBeEnabled();
 });
