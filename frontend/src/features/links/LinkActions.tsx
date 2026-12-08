@@ -1,9 +1,25 @@
 import { ArrowUpRight, Check, Copy } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button, ButtonLink, Input } from "../../ui";
 import type { ShortLink } from "./api";
 
-export function LinkActions({ link, labeled = false, children }: { link: ShortLink; labeled?: boolean; children?: ReactNode }) {
+export function CopyFallback({ link }: { link: ShortLink }) {
+  const message = useId();
+  return (
+    <div className="copy-fallback">
+      <p id={message} role="status">Couldn’t copy. Select the short URL to copy it manually.</p>
+      <Input className="manual-copy" aria-label={`Short URL to copy for ${link.shortCode}`} aria-describedby={message}
+        value={link.shortUrl} readOnly onFocus={(event) => event.currentTarget.select()} />
+    </div>
+  );
+}
+
+export function LinkActions({ link, labeled = false, children, onCopyFailure }: {
+  link: ShortLink;
+  labeled?: boolean;
+  children?: ReactNode;
+  onCopyFailure?: (failed: boolean) => void;
+}) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const size = labeled ? "default" : "icon";
 
@@ -11,14 +27,16 @@ export function LinkActions({ link, labeled = false, children }: { link: ShortLi
     try {
       await navigator.clipboard.writeText(link.shortUrl);
       setState("copied");
+      onCopyFailure?.(false);
     } catch {
       setState("failed");
+      onCopyFailure?.(true);
     }
   }
 
   return (
     <div className="link-actions">
-      <div className="flex gap-2">
+      <div className="copy-buttons flex gap-2">
         <Button
           variant="outline" size={size} title="Copy short link"
           aria-label={`Copy short link ${link.shortCode}`} onClick={() => void copy()}
@@ -35,14 +53,10 @@ export function LinkActions({ link, labeled = false, children }: { link: ShortLi
         </ButtonLink>
         {children}
       </div>
-      <p role="status" className={state === "idle" ? "sr-only" : `copy-feedback ${state}`}>
+      <p role="status" className={state === "copied" ? "copy-feedback" : "sr-only"}>
         {state === "copied" && "Copied"}
-        {state === "failed" && "Couldn’t copy. Select the short URL to copy it manually."}
       </p>
-      {state === "failed" && (
-        <Input className="manual-copy" aria-label={`Short URL to copy for ${link.shortCode}`} value={link.shortUrl}
-          readOnly onFocus={(event) => event.currentTarget.select()} />
-      )}
+      {state === "failed" && !onCopyFailure && <CopyFallback link={link} />}
     </div>
   );
 }

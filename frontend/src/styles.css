@@ -112,10 +112,12 @@
     font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; overflow-wrap: anywhere; }
   .destination { color: var(--muted); overflow-wrap: anywhere; }
   .link-actions { position: relative; min-width: 0; }
-  .copy-feedback { margin-top: 4px; color: var(--success); font-size: 12px; line-height: 1.45; }
-  .copy-feedback.copied { position: absolute; z-index: 1; bottom: calc(100% + 3px); left: 0; margin: 0; padding: 2px 7px;
-    border-radius: 5px; border: 1px solid #b7dac6; background: var(--success-surface); }
-  .copy-feedback.failed { color: var(--danger); }
+  .copy-buttons { padding-bottom: 23px; }
+  .copy-feedback { position: absolute; inset: auto auto 0 0; padding: 1px 7px;
+    border-radius: 5px; border: 1px solid #b7dac6; background: var(--success-surface);
+    color: var(--success); font-size: 12px; line-height: 1.35; }
+  .copy-fallback { width: min(100%, 42rem); color: var(--danger); font-size: 13px; }
+  .links-table .copy-fallback-row td { border-top: 0; padding-top: 0; }
   .manual-copy { margin-top: 5px; font-family: ui-monospace, monospace; font-size: 13px; }
   .empty-links { padding: 29px 16px 32px; border-top: 1px solid var(--border); text-align: center; }
   .empty-icon { width: 44px; height: 44px; margin-bottom: 9px; border-radius: 11px; background: var(--primary-soft); color: var(--primary-hover); }
@@ -168,6 +170,8 @@
     align-items: end; padding: 16px 20px; gap: 11px 10px; border-top: 1px solid var(--border); }
   .links-table tbody td { border: 0; padding: 0; }
   .links-table tbody td:nth-child(-n+2) { grid-column: 1 / -1; }
+  .links-table tbody tr.copy-fallback-row { display: block; border-top: 0; padding-top: 0; }
+  .links-table tbody tr.copy-fallback-row td { padding: 0; }
   .mobile-label { display: block; margin-bottom: 2px; color: var(--muted); font-size: 11px; font-weight: 700; }
   .sw-button-icon { width: 44px; min-height: 44px; }
   .analytics-header .sw-button-icon { width: 44px; min-height: 44px; }
@@ -193,7 +197,8 @@
   .links-table tbody tr { padding: 14px 16px; }
   .links-table tbody td:last-child { grid-column: 1 / -1; }
   .links-table .link-actions { width: max-content; max-width: 100%; }
-  .links-table .copy-feedback.copied { inset: 10px auto auto calc(100% + 8px); }
+  .links-table .copy-buttons { padding-bottom: 0; }
+  .links-table .copy-feedback { inset: 10px auto auto calc(100% + 8px); }
   .list-error { padding-inline: 16px; }
   .site-footer { margin-top: 17px; }
   .analytics-dialog { padding: 16px; }

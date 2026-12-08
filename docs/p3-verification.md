@@ -60,6 +60,12 @@ The following captures in `.local/playwright/screenshots/` were individually ins
 
 Measured P3 work was **23 min 2 sec** on December 7, 2026, from 20:02:41 to 20:25:43 Mexico City time. No substantial breaks were observed. [Work log](../AI_NOTES.md#work-log)
 
+## Hosted evidence
+
+ChatGPT independently inspected the P3 push and pull request logs. The PR run reported 127 Python tests in 0.33 seconds, 45 frontend tests, three Playwright scenarios in 14.7 seconds, and 100 of 100 HTTP 302 responses. Lifetime counts increased from 1 to 101 and daily totals increased by exactly 100. Concurrent reads were coherent, the unrelated link count stayed fixed, and restart preserved both counters before they advanced to 102. The migration preserved existing counts. A trigger-induced native D1 failure returned sanitized HTTP 503 with both writes rolled back, and removing the trigger restored redirects. Vite routing and HMR passed. Gitleaks found zero leaks in history and candidate files. [P3 PR](https://github.com/JordanOchoa97/shortwave/pull/6) · [Push CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47971249273) · [PR CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47971900935)
+
+During P4, Codex read the GitHub job results for all three runs and confirmed the post-merge workflow for `8896ba55` completed with conclusion `success`. Both jobs succeeded on all three runs. [Post-merge CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47972466958)
+
 ## Remaining scope
 
-Daily totals measure redirects and may include repeated visits. Earlier activity exists only in the lifetime count. Browser verification covers Chromium and automated axe checks. Other engines and manual assistive-technology checks remain unverified. P3 hosted CI and independent review remain pending, followed by P4 release verification and submission.
+Daily totals measure redirects and may include repeated visits. Earlier activity exists only in the lifetime count. Browser verification covers Chromium and automated axe checks. Other engines and manual assistive-technology checks remain unverified. P3 review follow-ups and release verification are recorded in the [P4 report](p4-verification.md).

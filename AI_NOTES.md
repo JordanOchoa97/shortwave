@@ -2,6 +2,12 @@
 
 Record actual tool use, the decisions it affected, and the checks run. Keep excerpts short and omit personal information, credentials, and authentication codes.
 
+## Roles
+
+- **Human owner** — Supplied requirements and decisions, approved each change before committing and publishing it, and owns reviewer access and submission.
+- **ChatGPT** — Supported architecture and task specifications, independently reviewed engineering and design, and inspected hosted CI evidence.
+- **Codex** — Implemented the approved scope, reproduced issues, wrote and ran local checks, documented results, and prepared the candidate and handoff. Hosted workflow status reads are identified separately.
+
 ## Recorded evidence
 
 ### Repository inspection and foundation
@@ -44,15 +50,22 @@ Record actual tool use, the decisions it affected, and the checks run. Keep exce
 
 ### Engineering Review #004 follow-up
 
-- **Actual omission and correction** — Codex's P2 focus handler let a pending listing suppress the return refresh. The review flagged it, and a controlled regression on the reviewed commit displayed zero after the simulated server counted one click. The dashboard now cancels the old request on return and uses one handler for both browser signals. Both signal orders are tested, including a late response from the cancelled request. The full follow-up results are recorded in the [P2 report](docs/p2-verification.md#engineering-review-004-follow-up).
-- **Scope** — S-011 is the P2 merge gate. Engineering Review #004 findings S-012 and S-013 and Design Review #001 findings D-001 through D-004 are scheduled in the [P3 plan](docs/plan.md#review-follow-ups-scheduled-for-p3).
+- **Actual omission and correction** — Codex's original P2 focus handler let a pending listing suppress the return refresh. ChatGPT flagged the possible race during review. Codex reproduced the stale zero count after the simulated server counted one click, then cancelled the old read and coordinated the focus and visibility events. Deterministic tests passed in both event orders, including a late response from the cancelled request. Independent review and the corrected hosted PR run confirmed the fix. [P2 regression](docs/p2-verification.md#engineering-review-004-follow-up) · [Hosted P2 evidence](docs/p2-verification.md#hosted-evidence)
+- **Scope** — The remaining S-012, S-013, and D-001 through D-004 follow-ups were implemented and verified in [P3](docs/p3-verification.md#review-follow-ups-and-visual-evidence).
 
 ### P3 click analytics
 
 - **Tool and request** — Codex implemented the owner's request to preserve earlier lifetime counts while recording one aggregate per link and UTC day. It verified fresh and upgraded D1 state, actual batch rollback, concurrency, restart, accessibility, and the chart and readable table in Chromium. The GitHub connector confirmed the post-merge P2 jobs succeeded. The earlier P2 log details are attributed to ChatGPT's independent GitHub review. [Hosted P2 evidence](docs/p2-verification.md#hosted-evidence)
 - **Actual mistakes and corrections** — The first static check caught an existing fixture missing the new `clicksToday` field. The fixtures and exact summary assertions now include all three metrics. After the first browser passes, dependency inspection showed that npm had hoisted Recharts beside `react-is` 17.0.2 even though the frontend declared 19.3.1. A scoped override did not change the resolved peer. Pinning the matching peer at the root corrected the installed graph, and a new test checks resolution from Recharts itself. The first visual capture also showed a wrapped mobile metric and chart ticks with day numbers alone. The revised layout aligns the metrics, and the chart now uses UTC month/day ticks.
 - **Test setup correction** — The initial peer-resolution test used Vitest's Node environment and failed when the shared setup tried to install its dialog shim. The test now uses the shared environment and calls Node's own module resolver directly.
-- **Verification** — The [P3 report](docs/p3-verification.md) records the backend and frontend commands, native D1 fixture results, screenshots, and remaining review and CI gates.
+- **Verification** — The [P3 report](docs/p3-verification.md) records the backend and frontend commands, native D1 fixture results, screenshots, and the completed hosted gate.
+
+### P4 release verification
+
+- **Significant request** — “Use a clean local clone or equivalent reproducible source snapshot based on the approved Git history, then apply only the explicitly reviewed P4 candidate changes.” [Release verification](docs/p4-verification.md)
+- **Actual regression and correction** — The chart render-error test initially escaped Suspense and failed. A chart-scoped error boundary preserved the real metrics and table. During the rollover work, a browser assertion began polling while the 404 return navigation was still replacing the page. Waiting for the dashboard URL before asserting the refreshed counts corrected the test. The midnight issue was identified by static review and exercised with a controlled boundary case. No hosted midnight failure was reported.
+- **Verification setup corrections** — The initial clean-clone check incorrectly treated the tracked Python runtime lock `backend/pylock.toml` as a generated artifact. The corrected check preserves it and excludes the virtual environments and generated modules. A source audit initially included Python cache bytecode, so the corrected audit limits its source scan to tracked files and reviewed candidates and inspects built assets separately.
+- **Hosted evidence** — Codex read the P3 job conclusions and confirmed post-merge completion. ChatGPT independently inspected the P3 push and pull request logs. [P3 hosted evidence](docs/p3-verification.md#hosted-evidence)
 
 ## Work log
 
@@ -67,8 +80,23 @@ Use observed start and end times for planning, implementation, and verification.
 | 2026-12-07, Mexico City | 19:06:38–19:39:35 | P2 baseline, upstream review, implementation, tests, CI, screenshot inspection, and self-review | None observed | 32 min 57 sec |
 | 2026-12-07, Mexico City | 19:45:52–19:49:39 | S-011 reproduction, fix, test review, local gates, and review follow-up documentation | None observed | 3 min 47 sec |
 | 2026-12-07, Mexico City | 20:02:41–20:25:43 | P3 baseline, upstream and hosted review, implementation, migration and rollback verification, browser tests, and screenshot inspection | None observed | 23 min 2 sec |
+| 2026-12-07, Mexico City | 20:44:27–21:09:06 | P4 baseline, four corrections, clean installs, local gates, screenshot inspection, and release evidence audit | None observed | 24 min 39 sec |
 
 Each interval starts at the first recorded check for that task. Lead-in, final handoff, and any architecture discussions or reviews without timestamps are outside the measured intervals.
+
+### Timing confirmation
+
+- The measured intervals total **2 h 16 min 47 sec**, including **24 min 39 sec** for P4. Elapsed time from Git initialization to the P4 measurement cutoff was **4 h 12 min**. That span includes the intervals with unknown activity.
+- Recorded intervals measure Codex-assisted activity, including the checks that ran during those sessions. Earlier planning, environment preparation, some reviews, human decisions, publication, and time between recorded intervals are incompletely measured.
+- No substantial breaks were observed within the recorded intervals. Gaps between them have unknown activity and are excluded from the measured total.
+- The owner should confirm the challenge email receipt and deadline, add any reliable unmeasured human or AI work they can substantiate, and record the actual completion and submission times when known.
+
+## Owner checklist for AI evidence
+
+1. Check the original challenge instructions for the required transcript or export format and where to share it.
+2. Select the architecture or task specification prompt, the S-011 review and red/green regression, and representative implementation and verification exchanges from the actual sessions. Keep the dated source links and observed results with each excerpt.
+3. Review the export for credentials, private links, personal information, host paths, unrelated tabs, and debug output. Keep a separate sanitized copy for submission and retain raw sessions privately.
+4. Confirm the final export and any reviewer-access requirements before sending the challenge. [Submission checklist](docs/submission.md)
 
 ## Future entry template
 

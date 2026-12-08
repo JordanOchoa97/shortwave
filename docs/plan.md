@@ -2,7 +2,7 @@
 
 ## Current state
 
-The foundation merged in PR #1 at `3f01411`, P0 in PR #2 at `48fca20`, P1 in PR #4 at `402df728`, and P2 in PR #5 at `875bd27`. P1's [Issue #3 acceptance gate](https://github.com/JordanOchoa97/shortwave/issues/3) is closed, including Linux CI and Gitleaks. The [P1 evidence](p1-verification.md) and [P2 evidence](p2-verification.md) record the completed hosted checks. See the [P3 report](p3-verification.md) and [requirements matrix](requirements.md) for analytics and remaining release work.
+The foundation merged in PR #1 at `3f01411`, P0 in PR #2 at `48fca20`, P1 in PR #4 at `402df728`, P2 in PR #5 at `875bd27`, and P3 in PR #6 at `8896ba55`. P1's [Issue #3 acceptance gate](https://github.com/JordanOchoa97/shortwave/issues/3) is closed. The [P3 hosted evidence](p3-verification.md#hosted-evidence) records the last completed hosted checks. See the [P4 report](p4-verification.md) and [requirements matrix](requirements.md) for release evidence and remaining gates.
 
 ## P0 — Prove the local runtime and routing
 
@@ -72,11 +72,20 @@ Add the daily table, transactional dual writes, analytics API, and drawer or dia
 | Design Review #001 | D-003 | The focused invalid field uses a single error color with a visible outline. |
 | Design Review #001 | D-004 | Three balanced cards reflow to narrow screens with consistent metric alignment. |
 
-Hosted P3 CI and independent review remain required. [Local verification and screenshots](p3-verification.md)
+P3 completed hosted push, PR, and post-merge checks. [P3 verification](p3-verification.md#hosted-evidence) · [Engineering Review #005](https://github.com/JordanOchoa97/shortwave/pull/6#pullrequestreview-6233396570) · [Design Review #002](https://github.com/JordanOchoa97/shortwave/pull/6#pullrequestreview-6233398800)
 
 ## P4 — Harden verification and prepare submission
 
-Complete the Make workflow, CI coverage, and secret scanning. Rerun the complete checks against the production-like local Worker and record real results, limitations, and time. Finish the setup instructions, verify traceability, and prepare the private repository and 1–3 minute demo described in the [product specification](product.md#scope-and-submission). External actions require authorization. Public deployment remains optional.
+Verify the candidate from a clean source checkout, rerun the native Worker/D1 and browser checks, audit the build and CI configuration, and prepare the evaluator documentation.
+
+| Finding | Correction and evidence |
+| --- | --- |
+| S-014 | Check persisted counts by UTC date, including a redirect before midnight and a read after midnight. Keep exact counter and seven-day assertions. |
+| S-015 | Isolate rejected lazy imports and chart render failures. Unit and Chromium cases verify persisted totals, the readable table, and usable dialog controls. |
+| D-005 | Reserve space for desktop copy confirmation inside its row. The browser compares copy-button and neighbor-row geometry. |
+| D-006 | Show clipboard failure in a wider row-level panel. The browser verifies keyboard selection and a long origin without overflow. |
+
+Hosted P4 CI, independent review, owner evidence export and timing confirmation, demo recording, reviewer access, and submission remain open. Public deployment is optional. [P4 verification](p4-verification.md) · [Owner checklist](submission.md)
 
 ## Risks to track
 

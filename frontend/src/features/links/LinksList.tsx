@@ -1,6 +1,7 @@
 import { ChartNoAxesColumn, Link2 } from "lucide-react";
+import { useState } from "react";
 import { Button, ButtonLink } from "../../ui";
-import { LinkActions } from "./LinkActions";
+import { CopyFallback, LinkActions } from "./LinkActions";
 import type { ShortLink } from "./api";
 import { formatDate } from "./dates";
 
@@ -17,9 +18,34 @@ export function EmptyLinks() {
   );
 }
 
+type OnAnalytics = (link: ShortLink, opener: HTMLButtonElement) => void;
+
+function LinkRow({ link, onAnalytics }: { link: ShortLink; onAnalytics: OnAnalytics }) {
+  const [copyFailed, setCopyFailed] = useState(false);
+  return (
+    <>
+      <tr role="row">
+        <td role="cell"><span className="mobile-label">Short link</span><span className="short-url">{link.shortUrl}</span></td>
+        <td role="cell"><span className="mobile-label">Destination</span><span className="destination">{link.originalUrl}</span></td>
+        <td role="cell"><span className="mobile-label">Clicks</span><strong className="tabular-nums">{countFormat.format(link.clickCount)}</strong></td>
+        <td role="cell"><span className="mobile-label">Created (UTC)</span><time dateTime={link.createdAt}>{formatDate(link.createdAt)}</time></td>
+        <td role="cell">
+          <LinkActions link={link} onCopyFailure={setCopyFailed}>
+            <Button variant="outline" size="icon" aria-label={`View analytics for ${link.shortCode}`}
+              title="View link analytics" onClick={(event) => onAnalytics(link, event.currentTarget)}>
+              <ChartNoAxesColumn aria-hidden="true" />
+            </Button>
+          </LinkActions>
+        </td>
+      </tr>
+      {copyFailed && <tr className="copy-fallback-row" role="row"><td colSpan={5} role="cell"><CopyFallback link={link} /></td></tr>}
+    </>
+  );
+}
+
 export function LinksList({ links, onAnalytics }: {
   links: ShortLink[];
-  onAnalytics: (link: ShortLink, opener: HTMLButtonElement) => void;
+  onAnalytics: OnAnalytics;
 }) {
   return (
     <table className="links-table" role="table" aria-labelledby="links-heading">
@@ -33,22 +59,7 @@ export function LinksList({ links, onAnalytics }: {
         </tr>
       </thead>
       <tbody role="rowgroup">
-        {links.map((link) => (
-          <tr key={link.shortCode} role="row">
-            <td role="cell"><span className="mobile-label">Short link</span><span className="short-url">{link.shortUrl}</span></td>
-            <td role="cell"><span className="mobile-label">Destination</span><span className="destination">{link.originalUrl}</span></td>
-            <td role="cell"><span className="mobile-label">Clicks</span><strong className="tabular-nums">{countFormat.format(link.clickCount)}</strong></td>
-            <td role="cell"><span className="mobile-label">Created (UTC)</span><time dateTime={link.createdAt}>{formatDate(link.createdAt)}</time></td>
-            <td role="cell">
-              <LinkActions link={link}>
-                <Button variant="outline" size="icon" aria-label={`View analytics for ${link.shortCode}`}
-                  title="View link analytics" onClick={(event) => onAnalytics(link, event.currentTarget)}>
-                  <ChartNoAxesColumn aria-hidden="true" />
-                </Button>
-              </LinkActions>
-            </td>
-          </tr>
-        ))}
+        {links.map((link) => <LinkRow key={link.shortCode} link={link} onAnalytics={onAnalytics} />)}
       </tbody>
     </table>
   );

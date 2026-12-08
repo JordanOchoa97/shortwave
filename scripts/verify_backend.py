@@ -302,13 +302,36 @@ def analytics_counts(result: dict) -> dict[str, int]:
 
 
 def check_summary(port: int) -> None:
-    before = today_utc()
+    earliest = today_utc()
     result = listing(port)
-    expected = sum(
-        analytics(port, row["shortCode"])["clicksToday"] for row in result["links"]
-    )
-    if today_utc() == before:
-        assert result["summary"]["clicksToday"] == expected, result
+    latest = today_utc()
+    per_link = [
+        analytics_counts(analytics(port, row["shortCode"])) for row in result["links"]
+    ]
+    # The listing has no date field. Compare to the actual buckets on either side
+    # of its read if it spans midnight, even if the later analytics reads use a new window.
+    assert result["summary"]["clicksToday"] in {
+        sum(counts[day.isoformat()] for counts in per_link)
+        for day in (earliest, latest)
+    }, result
+
+
+def assert_daily_increment(
+    before: dict[str, int],
+    after: dict[str, int],
+    earliest: date,
+    latest: date,
+    amount: int,
+) -> None:
+    delta = {
+        day: after.get(day, 0) - before.get(day, 0)
+        for day in before.keys() | after.keys()
+    }
+    assert sum(delta.values()) == amount, delta
+    assert all(
+        count == 0 or (count > 0 and earliest <= date.fromisoformat(day) <= latest)
+        for day, count in delta.items()
+    ), delta
 
 
 def redirect(port: int, link: dict, method: str = "GET") -> None:
@@ -461,10 +484,13 @@ def check_core(port: int) -> tuple[dict, dict]:
         assert initial["totalClicks"] == 0 and not any(
             analytics_counts(initial).values()
         )
+    first_before = analytics(port, first["shortCode"])
     redirect(port, first, "HEAD")
     assert listing(port) == before
     assert analytics(port, first["shortCode"])["totalClicks"] == 0
+    earliest = today_utc()
     redirect(port, first)
+    latest = today_utc()
     first["clickCount"] = 1
     assert (
         next(
@@ -478,6 +504,9 @@ def check_core(port: int) -> tuple[dict, dict]:
     check_missing(port, [first, other])
     counted = analytics(port, first["shortCode"])
     assert counted["totalClicks"] == sum(analytics_counts(counted).values()) == 1
+    assert_daily_increment(
+        analytics_counts(first_before), analytics_counts(counted), earliest, latest, 1
+    )
     assert analytics(port, other["shortCode"])["totalClicks"] == 0
     check_summary(port)
     print(
@@ -487,7 +516,6 @@ def check_core(port: int) -> tuple[dict, dict]:
 
 
 def check_concurrency(port: int, link: dict, other: dict) -> None:
-    before_day = today_utc()
     before = listing(port)
     count = link["clickCount"]
     previous = analytics(port, link["shortCode"])
@@ -502,10 +530,12 @@ def check_concurrency(port: int, link: dict, other: dict) -> None:
                 analytics_counts(snapshot).values()
             ), snapshot
 
+    earliest = today_utc()
     with ThreadPoolExecutor(max_workers=10) as executor:
         reader = executor.submit(read_snapshots)
         list(executor.map(visit, range(CONCURRENT_REDIRECTS)))
         reader.result()
+    latest = today_utc()
     link["clickCount"] += CONCURRENT_REDIRECTS
     after = listing(port)
     assert {item["shortCode"]: item for item in after["links"]} == {
@@ -518,17 +548,13 @@ def check_concurrency(port: int, link: dict, other: dict) -> None:
     )
     current = analytics(port, link["shortCode"])
     assert current["totalClicks"] == link["clickCount"]
-    assert (
-        sum(analytics_counts(current).values())
-        - sum(analytics_counts(previous).values())
-        == CONCURRENT_REDIRECTS
+    assert_daily_increment(
+        analytics_counts(previous),
+        analytics_counts(current),
+        earliest,
+        latest,
+        CONCURRENT_REDIRECTS,
     )
-    if before_day == today_utc():
-        assert current["clicksToday"] - previous["clicksToday"] == CONCURRENT_REDIRECTS
-        assert (
-            after["summary"]["clicksToday"] - before["summary"]["clicksToday"]
-            == CONCURRENT_REDIRECTS
-        )
     assert not any(analytics_counts(analytics(port, other["shortCode"])).values())
     check_summary(port)
     print(
@@ -554,7 +580,9 @@ def check_persistence(
     assert all(
         current_counts[day] == previous_counts.get(day, 0) for day in current_counts
     )
+    earliest = today_utc()
     redirect(port, link)
+    latest = today_utc()
     expected["clickCount"] += 1
     assert (
         next(item for item in listing(port)["links"] if item["shortCode"] == code)
@@ -563,6 +591,7 @@ def check_persistence(
     after = analytics(port, code)
     assert after["totalClicks"] == expected["clickCount"]
     assert sum(analytics_counts(after).values()) == expected["clickCount"]
+    assert_daily_increment(current_counts, analytics_counts(after), earliest, latest, 1)
     print(
         f"Persistence: fresh Worker read the link and daily counts; both counters {link['clickCount']} -> {expected['clickCount']}."
     )
@@ -611,6 +640,16 @@ def daily_rows(state: str) -> list[dict]:
     )
     assert result["success"]
     return result["results"]
+
+
+def assert_fixture_window(result: dict, physical: list[dict]) -> None:
+    counts = analytics_counts(result)
+    persisted = {
+        row["date"]: row["click_count"]
+        for row in physical
+        if row["short_code"] == result["shortCode"]
+    }
+    assert counts == {day: persisted.get(day, 0) for day in counts}, result
 
 
 def verify_upgrade(directory: Path, port: int) -> None:
@@ -703,8 +742,10 @@ def verify_upgrade(directory: Path, port: int) -> None:
         wait_for(worker, port, API)
         prior = listing(port)
         result = analytics(port, "legacy")
-        assert result["totalClicks"] == 20 and result["clicksToday"] == 0
-        assert sum(analytics_counts(result).values()) == 3 and str(
+        assert result["totalClicks"] == 20
+        assert_fixture_window(result, before_rows)
+        assert_fixture_window(analytics(port, "second"), before_rows)
+        assert analytics_counts(result)[str(yesterday)] == 3 and str(
             old
         ) not in analytics_counts(result)
         check_summary(port)
@@ -715,6 +756,7 @@ def verify_upgrade(directory: Path, port: int) -> None:
         )
         after = listing(port)
         assert prior["links"] == after["links"] == snapshot["links"]
+        assert_fixture_window(analytics(port, "legacy"), before_rows)
     assert daily_rows(legacy_state) == before_rows
     local_d1(legacy_state, "execute", "DB", "--command", "DROP TRIGGER fail_daily")
     with server(
@@ -725,19 +767,34 @@ def verify_upgrade(directory: Path, port: int) -> None:
         WORKER_PORT=port,
     ) as worker:
         wait_for(worker, port, API)
+        earliest = today_utc()
         redirect(
             port, next(row for row in snapshot["links"] if row["shortCode"] == "legacy")
         )
+        latest = today_utc()
         recovered = analytics(port, "legacy")
-        assert (
-            recovered["totalClicks"] == 21
-            and sum(analytics_counts(recovered).values()) == 4
-        )
+        assert recovered["totalClicks"] == 21
         check_summary(port)
-    assert (
-        sum(row["click_count"] for row in daily_rows(legacy_state))
-        == sum(row["click_count"] for row in before_rows) + 1
+    after_rows = daily_rows(legacy_state)
+    assert_fixture_window(recovered, after_rows)
+    assert_daily_increment(
+        {
+            row["date"]: row["click_count"]
+            for row in before_rows
+            if row["short_code"] == "legacy"
+        },
+        {
+            row["date"]: row["click_count"]
+            for row in after_rows
+            if row["short_code"] == "legacy"
+        },
+        earliest,
+        latest,
+        1,
     )
+    assert [row for row in before_rows if row["short_code"] == "second"] == [
+        row for row in after_rows if row["short_code"] == "second"
+    ]
     print(
         "Rollback: failing daily write returned sanitized 503; physical daily rows and both links were unchanged; removing the trigger restored both increments."
     )
@@ -873,7 +930,9 @@ def verify(directory: Path, suite: str) -> None:
     ) as worker:
         wait_for(worker, worker_port, "/")
         assert_error(request(worker_port, API), 503, "SERVICE_UNAVAILABLE")
-        assert_error(request(worker_port, f"{API}/absent/analytics"), 503, "SERVICE_UNAVAILABLE")
+        assert_error(
+            request(worker_port, f"{API}/absent/analytics"), 503, "SERVICE_UNAVAILABLE"
+        )
         assert_error(
             request(
                 worker_port,
