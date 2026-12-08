@@ -65,6 +65,23 @@ All five captures under `.local/playwright/screenshots/` were opened and visuall
 - `validation-error.png`
 - `styled-404.png`
 
+## Engineering Review #004 follow-up
+
+S-011 was reproduced on reviewed commit `9ae7f26094bc86eb3afd883bafaba237574b00a7` with a controlled frontend test. The dashboard loaded an existing link with zero clicks. A background GET was held pending, the simulated server count advanced to one, and the window regained focus. After the old GET returned zero, the displayed total stayed at zero and the test failed. The old focus handler joined the pending request, so there was no fresh read. [TanStack Query refetch options](https://tanstack.com/query/latest/docs/framework/react/reference/interfaces/RefetchOptions)
+
+The dashboard now treats focus and visibility as signals for one transition into a visible, focused state. That transition cancels any stale in-flight listing and fetches fresh data while the cached rows remain visible. The default TanStack focus refetch is disabled for this query, and creation still cancels pending reads before invalidation. The regression now checks both signal orders and requires exactly one replacement GET and a displayed count of one without further user interaction. [TanStack Query cancellation](https://tanstack.com/query/latest/docs/framework/react/reference/classes/QueryClient#cancelqueries)
+
+| Command | Observed follow-up result |
+| --- | --- |
+| `make lint`, `make typecheck` | Ruff, ESLint, strict mypy, and TypeScript passed. |
+| `make test-frontend` | 25 passed, including both S-011 event orders and the prior creation cancellation case. |
+| `make test-backend` | 114 passed. |
+| `make integration` | The real Worker/D1 and Vite checks passed. 100 of 100 concurrent GETs returned 302, the counter moved from 1 to 101, and after restarting from the same state it moved from 101 to 102. |
+| `make e2e` | 3 Chromium tests passed in 6.5 seconds. The actual tab-return flow refreshed the persisted count. The runner confirmed listener shutdown. |
+| `make security`, `git diff --check` | Gitleaks found zero issues in history and candidate files. Git found no whitespace issues. |
+
+Measured follow-up work was **3 min 47 sec**, from 19:45:52 to 19:49:39 Mexico City time on December 7, 2026. No substantial breaks were observed. [Work log](../AI_NOTES.md#work-log)
+
 ## Scope of verification
 
 Browser coverage uses Chromium. Other engines and manual assistive-technology testing remain unverified. Hosted P2 CI and independent review are required before merge. Analytics remain P3 work and final release verification remains P4 work. See the [requirements matrix](requirements.md) for stage-by-stage status and the [P1 report](p1-verification.md#hosted-evidence-provided-by-the-owner) for the completed hosted backend gate.

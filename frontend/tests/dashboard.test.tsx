@@ -86,13 +86,55 @@ describe("link listing", () => {
   it("keeps the table visible while refreshing on return and updates real totals", async () => {
     const pending = deferred();
     const fetch = vi.fn().mockResolvedValueOnce(reply(listing(link))).mockReturnValueOnce(pending.response);
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
     mount(fetch);
     await screen.findByRole("table");
+    focused.mockReturnValue(true);
     act(() => window.dispatchEvent(new Event("focus")));
     expect(await screen.findByText("Refreshing…")).toBeVisible();
     expect(screen.getByRole("table")).toBeVisible();
     pending.resolve(reply(listing({ ...link, clickCount: 3 })));
     await waitFor(() => expect(screen.getAllByRole("definition")[1]).toHaveTextContent("3"));
+  });
+
+  it.each(["focus", "visibilitychange"])("refreshes persisted clicks on return with an older listing pending (%s first)", async (firstEvent) => {
+    let persistedClicks = 0;
+    const older = deferred();
+    const fresh = deferred();
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const staleListing = listing({ ...link, clickCount: persistedClicks });
+    const fetch = vi.fn().mockResolvedValueOnce(reply(staleListing))
+      .mockReturnValueOnce(older.response).mockReturnValue(fresh.response);
+    mount(fetch);
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText(/^0$/)).toBeVisible();
+
+    focused.mockReturnValue(true);
+    fireEvent.focus(window);
+    expect(await screen.findByText("Refreshing…")).toBeVisible();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    focused.mockReturnValue(false);
+    fireEvent.blur(window);
+    visibility.mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange", { bubbles: true }));
+    persistedClicks = 1;
+    focused.mockReturnValue(true);
+    visibility.mockReturnValue("visible");
+    const dispatch = (event: string) => {
+      if (event === "focus") fireEvent.focus(window);
+      else fireEvent(document, new Event("visibilitychange", { bubbles: true }));
+    };
+    dispatch(firstEvent);
+    // This response deliberately arrives even if the request was cancelled.
+    older.resolve(reply(staleListing));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    dispatch(firstEvent === "focus" ? "visibilitychange" : "focus");
+    expect(within(table).getByText(/^0$/)).toBeVisible();
+    fresh.resolve(reply(listing({ ...link, clickCount: persistedClicks })));
+    await waitFor(() => expect(screen.getAllByRole("definition")[1]).toHaveTextContent(/^1$/));
+    expect(within(table).getByText(/^1$/)).toBeVisible();
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 });
 

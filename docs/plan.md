@@ -55,9 +55,22 @@ Implement the dashboard, form, list, copy and open actions, feedback states, and
 
 Independent review and the hosted P2 workflow remain merge gates. [Engineering Review #003](https://github.com/JordanOchoa97/shortwave/pull/4#pullrequestreview-6232381086) · [P2 evidence](p2-verification.md)
 
+Engineering Review #004 identified S-011, focus refresh consistency, as a P2 merge gate. The regression holds a pre-redirect listing open, returns to the dashboard, then delivers the older response. Acceptance requires one new listing request, visible cached data during refresh, and the persisted click count after the new response. [S-011 evidence](p2-verification.md#engineering-review-004-follow-up)
+
 ## P3 — Add privacy-friendly analytics
 
 Add the daily table, transactional dual writes, analytics API, and drawer or dialog. Acceptance is matching lifetime and daily deltas under concurrent requests, rollback safety, correct UTC day boundaries and zero-filled seven-day data, and an accessible chart with a readable data representation. Existing lifetime counts survive the migration. The README explains the feature and when daily aggregation starts.
+
+### Review follow-ups scheduled for P3
+
+| Review | Finding | Follow-up |
+| --- | --- | --- |
+| Engineering Review #004 | S-012 | Provide a keyboard-accessible manual clipboard fallback. |
+| Engineering Review #004 | S-013 | Define the date formatting policy and test it independently of the host timezone. |
+| Design Review #001 | D-001 | Refine short URL typography. |
+| Design Review #001 | D-002 | Keep the copy feedback layout stable. |
+| Design Review #001 | D-003 | Refine invalid input focus styling. |
+| Design Review #001 | D-004 | Refine metric card proportions. |
 
 ## P4 — Harden verification and prepare submission
 

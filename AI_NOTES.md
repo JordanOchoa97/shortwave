@@ -42,6 +42,11 @@ Record actual tool use, the decisions it affected, and the checks run. Keep exce
 - **Lint configuration correction** — The first Babel configuration used a syntax plugin that was bypassed when linting without a Babel config file. ESLint rejected the TSX. Direct TS and JSX parser options fixed the failure and removed the unused dependency.
 - **Verification** — The [P2 report](docs/p2-verification.md) records the local executions, screenshots, and pending P2 hosted checks and review.
 
+### Engineering Review #004 follow-up
+
+- **Actual omission and correction** — Codex's P2 focus handler let a pending listing suppress the return refresh. The review flagged it, and a controlled regression on the reviewed commit displayed zero after the simulated server counted one click. The dashboard now cancels the old request on return and uses one handler for both browser signals. Both signal orders are tested, including a late response from the cancelled request. The full follow-up results are recorded in the [P2 report](docs/p2-verification.md#engineering-review-004-follow-up).
+- **Scope** — S-011 is the P2 merge gate. Engineering Review #004 findings S-012 and S-013 and Design Review #001 findings D-001 through D-004 are scheduled in the [P3 plan](docs/plan.md#review-follow-ups-scheduled-for-p3).
+
 ## Work log
 
 Use observed start and end times for planning, implementation, and verification. Record substantial breaks separately and exclude them from active totals. Disclose unmeasured intervals. The repository initialization at 16:57:06 Mexico City time on December 7, 2026 establishes the start of Git history. The prior environment inspection and any earlier planning have no recorded duration.
@@ -53,6 +58,7 @@ Use observed start and end times for planning, implementation, and verification.
 | 2026-12-07, Mexico City | 18:12:55–18:18:08 | P0 pre-commit review, verifier correction, and failure-path verification | None observed | 5 min 13 sec |
 | 2026-12-07, Mexico City | 18:30:46–18:55:46 | P1 baseline, tests, implementation, CI, local verification, and self-review | None observed | 25 min 0 sec |
 | 2026-12-07, Mexico City | 19:06:38–19:39:35 | P2 baseline, upstream review, implementation, tests, CI, screenshot inspection, and self-review | None observed | 32 min 57 sec |
+| 2026-12-07, Mexico City | 19:45:52–19:49:39 | S-011 reproduction, fix, test review, local gates, and review follow-up documentation | None observed | 3 min 47 sec |
 
 Each interval starts at the first recorded check for that task. Lead-in, final handoff, and any architecture discussions or reviews without timestamps are outside the measured intervals.
 
