@@ -1,8 +1,10 @@
 # P4 release verification
 
-The release verification uses approved base `8896ba55e5c4c87cad00be582d0c0cd6e8199e33` on `chore/release-verification`. The baseline working tree and index were clean and the repository-local identity matched the owner-approved configuration. [P3 hosted evidence](p3-verification.md#hosted-evidence)
+Local release verification started from approved base `8896ba55e5c4c87cad00be582d0c0cd6e8199e33` on `chore/release-verification` with a clean working tree and index. The owner merged reviewed candidate `6167ee3e7fc5502d6e46bd61450d9acb0e212215` through PR #7 at `b1f03ecab0f54882ed5108895e853dd9122bd10d`. The merge preserved incremental history. [PR #7](https://github.com/JordanOchoa97/shortwave/pull/7)
 
 ## Review findings
+
+ChatGPT's advisory engineering review verified the four P4 corrections against the candidate. The independent design review inspected all 14 supplied captures and confirmed the corrected copy confirmation, wider clipboard fallback, and usable chart-failure state. The owner authorized the merge after the PR workflow passed. [Engineering Review #006](https://github.com/JordanOchoa97/shortwave/pull/7#pullrequestreview-6233760657) · [Design Review #003](https://github.com/JordanOchoa97/shortwave/pull/7#pullrequestreview-6233762329)
 
 | Finding | Correction and verification |
 | --- | --- |
@@ -36,6 +38,27 @@ macOS 27.2.1 arm64, Node.js 24.23.0, npm 11.21.3, Python 3.13.5, uv 0.13.13, Git
 | Chromium | **4 Playwright tests passed in 12.4 seconds**, including both serving modes, real analytics with and without the chart chunk, keyboard copy and fallback, validation, 404, responsive stress, and real focus refresh. Axe reported zero violations against the configured WCAG 2 and 2.1 A/AA rules on the tested states, including a failed chart import. |
 | Workflow | actionlint accepted the existing workflow. It retains push and pull-request triggers, SHA-pinned actions, read-only contents permission, locked setup, the quality gates and separate Gitleaks job, and failure-only diagnostic artifacts with seven-day retention. A local check with the workflow's explicit Bash shell options demonstrated that a failing command piped through `tee` returned exit 17. Hosted failure artifact delivery was not exercised. [GitHub Actions shell semantics](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsshell) |
 
+## Hosted verification
+
+ChatGPT independently inspected the P4 workflow logs. During final documentation, Codex verified the workflow and job conclusions through GitHub, along with the skipped upload steps. Both the Worker quality and Gitleaks jobs succeeded in all **13 completed CI runs** through the release merge. The failure-only diagnostics upload was skipped as configured on successful runs. Hosted delivery of failure artifacts remains unexercised.
+
+| Workflow | Verified revision | Result |
+| --- | --- | --- |
+| [Push CI #11](https://github.com/JordanOchoa97/shortwave/actions/runs/47977127134) | `6167ee3` | Both jobs passed. |
+| [PR CI #12](https://github.com/JordanOchoa97/shortwave/actions/runs/47977708312) | `6167ee3` | Both jobs passed. |
+| [Post-merge CI #13](https://github.com/JordanOchoa97/shortwave/actions/runs/47978295335) | `b1f03ec` | Both jobs passed. |
+
+The independently inspected post-merge logs recorded the following results.
+
+| Check | Hosted result |
+| --- | --- |
+| Automated tests | **179 passed** across **128 pytest tests** in 0.58 seconds, **47 Vitest tests**, and **4 Playwright scenarios** in 17.9 seconds. |
+| Concurrency | **100/100** redirects returned HTTP 302. Lifetime clicks increased from **1 to 101**, and daily aggregates gained exactly **100**. Concurrent analytics reads remained coherent and unrelated links stayed unchanged. |
+| Restart persistence | A fresh Worker preserved both counters. The next redirect advanced both from **101 to 102**. |
+| Historical migration and rollback | The upgrade preserved existing records and lifetime totals. A native D1 trigger-induced failure returned sanitized **HTTP 503** and left both link records and the physical daily rows unchanged. Removing the trigger restored both increments. |
+| Routing and cleanup | Vite routing and HMR passed. All verification listeners stopped. |
+| Secret scanning | Gitleaks reported zero leaks in history or candidate files. |
+
 ## Runtime and security audit
 
 The audit checked the runtime source, manifests, lockfiles, local environment script, Worker bindings, compiled assets, tracked and candidate files, and shareable evidence. The runtime uses the local D1 and static assets bindings. It includes no AI provider client, endpoint, or SDK, remote credentials, source maps, or host-specific paths in emitted assets. Worker preview and `workers.dev` settings are disabled. Project caches, browser data, and D1 files are ignored. The npm lock audit checked **500 registry entries** and integrity digests. The uv lock audit checked **155 PyPI distributions** and SHA-256 digests. The lockfiles and manifests matched the approved base and locked install passed.
@@ -55,8 +78,8 @@ The retained evidence contains sanitized text logs and screenshots with syntheti
 
 ## Work interval
 
-P4 measured **24 min 39 sec**, from 20:44:27 to 21:09:06 Mexico City time on December 7, 2026, with no substantial breaks observed. Adding the preceding 1 h 52 min 8 sec gives **2 h 16 min 47 sec** of recorded Codex-assisted work. The Git initialization through this measurement cutoff spanned 4 h 12 min including intervals of unknown activity. The owner can confirm unmeasured work, timing from the challenge email, and eventual submission time separately. [Work log](../AI_NOTES.md#work-log)
+P4 measured **24 min 39 sec**, from 20:44:27 to 21:09:06 Mexico City time on December 7, 2026, with no substantial breaks observed. Recorded Codex-assisted work through P4 totaled **2 h 16 min 47 sec**. Git initialization to the P4 cutoff spanned **4 h 12 min**, including intervals of unknown activity. The work log records later measured intervals and the owner’s estimate for total active project effort. [Work log](../AI_NOTES.md#work-log)
 
-## Release gates
+## Submission status
 
-The candidate is ready for independent review. Hosted P4 CI, review approval, owner timing and AI export confirmation, the demo recording, `lougeo` reviewer access, and submission remain pending. Browser checks covered Chromium and automated axe rules. Manual assistive-technology checks, other browser engines, production abuse controls, and public deployment remain outside the verified scope. [Requirements](requirements.md) · [Demo](demo.md) · [Owner checklist](submission.md)
+The P4 review, merge, and hosted release gate are complete. The owner confirmed the working-time estimate and approved the curated AI evidence for the private repository. The demo recording, `lougeo` reviewer access, and submission remain pending. Browser checks covered Chromium and automated axe rules. Manual assistive-technology checks, other browser engines, production abuse controls, and public deployment remain outside the verified scope. [Requirements](requirements.md) · [Evidence guide](ai-evidence/README.md) · [Demo](demo.md) · [Owner checklist](submission.md)

@@ -2,6 +2,18 @@
 
 Shortwave turns HTTP and HTTPS URLs into short links, tracks redirects, and shows seven days of privacy-friendly click analytics. It runs locally with a single Cloudflare Worker and a persistent D1 database.
 
+## Working time
+
+The recorded milestones are from **December 7, 2026 (Mexico City time)**.
+
+- **Recorded start** — The repository was initialized at **16:57:06**. Earlier preparation and planning were not precisely timed.
+- **Last measured documentation milestone** — Evidence integration completed at **21:54:27**.
+- **Approximate total active project effort** — The owner confirmed an estimate of **five hours**, including architecture planning, implementation, AI-assisted development, independent reviews, verification, and documentation.
+- **Measured Codex-assisted activity** — **2 h 33 min 12 sec** through evidence integration.
+- **Breaks** — No substantial breaks were observed during measured sessions. Intervals between sessions were not fully tracked.
+
+The exact overall project start and end times were not recorded. [Work log](AI_NOTES.md#work-log)
+
 ## Quick start
 
 Use Node.js 24 with npm, Python 3.13 with uv, Git, and Make. The release check used Node.js 24.23.0, npm 11.21.3, Python 3.13.5, uv 0.13.13, Git 2.54.0, and Make 3.81 on Apple Silicon. From the repository root, run:
@@ -22,7 +34,7 @@ For frontend development, stop `make start` and run `make dev-worker` and `make 
 - Record one click for each successful GET redirect. HEAD leaves counts unchanged. Unknown links return a genuine HTTP 404.
 - Show lifetime clicks, clicks today, and seven UTC calendar days per link. The chart includes a readable table and zero-count days. The daily average uses all seven days.
 
-Daily aggregates show when a link is active and retain only one counter per link and date. Counts include repeat redirects and cannot establish unique visitors or confirm destination page loads. Daily aggregation starts with the analytics-enabled Worker. Earlier lifetime clicks remain available, with no data to reconstruct their daily buckets. The dashboard displays creation dates and activity in UTC.
+Analytics helps people who share links, such as documentation maintainers or campaign owners, see whether a recent announcement drew traffic and which days a link was used. Daily aggregation was chosen to answer those questions with one counter per link and date, without collecting visitor identifiers. Counts include repeat redirects and cannot establish unique visitors or confirm destination page loads. Daily aggregation starts with the analytics-enabled Worker. Earlier lifetime counts are preserved, and their daily breakdown is unavailable. The dashboard displays creation dates and activity in UTC.
 
 ## Architecture
 
@@ -39,8 +51,8 @@ make concurrency
 make persistence
 ```
 
-The clean release candidate passed **128 Python tests, 47 frontend tests, and 4 Playwright scenarios**. Native D1 rollback, 100 concurrent redirects, restart persistence, both local serving modes, and axe checks passed. Gitleaks reported zero findings. Hosted P4 verification is pending. [Release report](docs/p4-verification.md) · [Playwright system dependencies](https://playwright.dev/docs/browsers#install-system-dependencies) · [Gitleaks releases](https://github.com/gitleaks/gitleaks/releases)
+The clean candidate passed locally, and P4's post-merge Linux run passed **179 automated tests** across pytest, Vitest, and Playwright. The hosted run verified native D1 rollback, 100 concurrent redirects, restart persistence, and Vite routing. Gitleaks found zero leaks. [Post-merge CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47978295335) · [Release report](docs/p4-verification.md) · [Browser prerequisites](https://playwright.dev/docs/browsers#install-system-dependencies) · [Gitleaks releases](https://github.com/gitleaks/gitleaks/releases)
 
 ## Delivery and limitations
 
-The work log records **2 h 16 min 47 sec** of measured Codex-assisted work, including P4. Earlier planning, some reviews, and owner activity remain unmeasured. Browser verification covers Chromium and automated accessibility checks. A public link shortener can be abused for phishing or spam. Rate limiting, ownership controls, moderation, and broader browser and assistive-technology testing are future improvements. [Work log and AI evidence](AI_NOTES.md#work-log) · [Requirements](docs/requirements.md) · [Demo plan](docs/demo.md) · [Submission checklist](docs/submission.md)
+Browser verification covers Chromium and automated accessibility checks. A public link shortener can be abused for phishing or spam. Rate limiting, ownership controls, moderation, and broader browser and assistive-technology testing are future improvements. [Submission overview](SUBMISSION.md) · [AI notes](AI_NOTES.md) · [Curated AI evidence (PDF)](docs/ai-evidence/Jordan_Ochoa_Shortwave_Submission_and_AI_Evidence.pdf) · [Requirements](docs/requirements.md) · [Demo plan](docs/demo.md)

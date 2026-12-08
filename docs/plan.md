@@ -2,7 +2,7 @@
 
 ## Current state
 
-The foundation merged in PR #1 at `3f01411`, P0 in PR #2 at `48fca20`, P1 in PR #4 at `402df728`, P2 in PR #5 at `875bd27`, and P3 in PR #6 at `8896ba55`. P1's [Issue #3 acceptance gate](https://github.com/JordanOchoa97/shortwave/issues/3) is closed. The [P3 hosted evidence](p3-verification.md#hosted-evidence) records the last completed hosted checks. See the [P4 report](p4-verification.md) and [requirements matrix](requirements.md) for release evidence and remaining gates.
+The foundation merged in PR #1 at `3f01411`, P0 in PR #2 at `48fca20`, P1 in PR #4 at `402df728`, P2 in PR #5 at `875bd27`, P3 in PR #6 at `8896ba55`, and P4 in PR #7 at `b1f03eca`. The product is feature-complete and the P4 post-merge workflow succeeded. [P4 hosted evidence](p4-verification.md#hosted-verification) · [Requirements matrix](requirements.md)
 
 ## P0 — Prove the local runtime and routing
 
@@ -76,16 +76,16 @@ P3 completed hosted push, PR, and post-merge checks. [P3 verification](p3-verifi
 
 ## P4 — Harden verification and prepare submission
 
-Verify the candidate from a clean source checkout, rerun the native Worker/D1 and browser checks, audit the build and CI configuration, and prepare the evaluator documentation.
+P4 verified the product from a clean source checkout, reran native Worker/D1 and browser checks, and audited the build and CI configuration. The owner merged reviewed candidate `6167ee3e7fc5502d6e46bd61450d9acb0e212215` through PR #7, preserving incremental history. [PR #7](https://github.com/JordanOchoa97/shortwave/pull/7)
 
 | Finding | Correction and evidence |
 | --- | --- |
-| S-014 | Check persisted counts by UTC date, including a redirect before midnight and a read after midnight. Keep exact counter and seven-day assertions. |
-| S-015 | Isolate rejected lazy imports and chart render failures. Unit and Chromium cases verify persisted totals, the readable table, and usable dialog controls. |
-| D-005 | Reserve space for desktop copy confirmation inside its row. The browser compares copy-button and neighbor-row geometry. |
-| D-006 | Show clipboard failure in a wider row-level panel. The browser verifies keyboard selection and a long origin without overflow. |
+| S-014 | Resolved. The UTC date-window regression and hosted integration passed with exact daily and lifetime counts. |
+| S-015 | Resolved. Unit and Chromium cases passed with a failed chart, preserving totals, the readable table, and dialog controls. |
+| D-005 | Resolved. Copy feedback stays within its own row. Design review and the Playwright geometry assertions confirmed stable placement. |
+| D-006 | Resolved. A wider fallback panel supports keyboard selection of the full URL. Design review and the long-origin browser scenario confirmed the correction. |
 
-Hosted P4 CI, independent review, owner evidence export and timing confirmation, demo recording, reviewer access, and submission remain open. Public deployment is optional. [P4 verification](p4-verification.md) · [Owner checklist](submission.md)
+The P4 push, pull request, and post-merge workflows passed. The owner confirmed the working-time estimate and approved the curated AI evidence for the private repository. The demo, reviewer access, and submission remain pending. Public deployment remains inactive. [P4 verification](p4-verification.md#hosted-verification) · [Engineering Review #006](https://github.com/JordanOchoa97/shortwave/pull/7#pullrequestreview-6233760657) · [Design Review #003](https://github.com/JordanOchoa97/shortwave/pull/7#pullrequestreview-6233762329) · [Owner checklist](submission.md)
 
 ## Risks to track
 
