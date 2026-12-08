@@ -2,7 +2,7 @@
 
 ## Current state
 
-The foundation merged in PR #1 at `3f01411`. [P0 passed on macOS arm64](compatibility.md) with a reusable local Worker, React build, locked setup, and an HTTP verification suite. The core product remains pending. See the [requirements matrix](requirements.md).
+The foundation merged in PR #1 at `3f01411` and P0 in PR #2 at `48fca20`. [P1 verifies the core backend locally](p1-verification.md). Initial GitHub Actions configuration is ready for hosted verification. The dashboard and analytics remain pending. See the [requirements matrix](requirements.md).
 
 ## P0 — Prove the local runtime and routing
 
@@ -33,7 +33,16 @@ Additional tooling checks include npm and uv lock generation and install modes, 
 
 Implement migrations, validation, creation, listing, GET and HEAD redirects, and the unknown-code response. Add pure-Python unit tests for validation and bounded collision handling. Acceptance is a passing Worker/D1 integration suite that proves exact counts, separate codes for duplicate destinations, a genuine 404, and persistence across restart. Verify concurrent GETs and zero increments from HEAD.
 
-Introduce GitHub Actions as soon as these checks are ready to run on a fresh checkout. Start with locked setup, the strict frontend build, and the local compatibility or core integration check. Add lint, unit tests, secret scanning, and browser coverage as their commands become available. P4 completes the pipeline.
+### Mandatory review findings
+
+The owner's P1 acceptance criteria for [Issue #3](https://github.com/JordanOchoa97/shortwave/issues/3) apply. Final merge approval depends on the Linux workflow and secret scan being verified there.
+
+| Finding | Acceptance | Evidence status |
+| --- | --- | --- |
+| S-005 — Short-link navigation | Known codes redirect and missing, malformed, or encoded paths return real 404s through Vite and the Worker. Root, assets, API, and HMR remain available. | Locally verified with navigation headers, multiple code lengths, encoded paths, and query strings. |
+| S-006 — Public origin | Validate configured origins, reject ambiguous forms, honor trusted overrides, and ignore forwarding headers. | Locally verified by origin unit tests and direct and proxied API checks. |
+| S-007 — Compatibility retirement | Remove probe endpoints and seeded fixtures from the product runtime, preserve the legacy migration, serve the shell, and use product integration tests. | Locally verified with distinct database identities and retired endpoint checks. |
+| S-008 — Initial CI | Run locked setup, lint, type checks, unit tests, build, real integration with concurrency and persistence, and Gitleaks on pushes and pull requests without deployment or Cloudflare credentials. | Workflow lint and local gates passed. Linux GitHub Actions and its secret-scan job are pending. |
 
 ## P2 — Ship and verify the mandatory UI
 

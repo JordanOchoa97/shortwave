@@ -6,7 +6,7 @@ Shortwave is a URL shortener built for the Senior Fullstack Engineer AI-Assisted
 
 - Read the [product specification](docs/product.md) and [requirements matrix](docs/requirements.md) for the product scope and evidence required to close each requirement.
 - Use the [architecture](docs/architecture.md) and [ADRs](docs/adr/) for the proposed API, storage, routing, and trade-offs. Check upstream documentation and verify locally before pinning versions or relying on a configuration option.
-- Use the [development plan](docs/plan.md) for current progress and priorities. [P0 verified the local runtime and routing](docs/compatibility.md). Implement the core Worker next and complete the mandatory product before adding analytics.
+- Use the [development plan](docs/plan.md) for current progress and priorities. [P1 verifies the core Worker locally](docs/p1-verification.md). Linux CI remains an acceptance gate. Complete the dashboard before adding analytics.
 - Follow the [engineering guide](docs/engineering.md) for configuration, security, testing, CI, and evidence. The [README](README.md) describes the current runnable state.
 
 ## Working agreement
