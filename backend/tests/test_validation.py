@@ -2,7 +2,62 @@ import json
 
 import pytest
 
-from validation import RequestError, destination_url, parse_creation, public_origin
+from validation import (
+    RequestError,
+    destination_url,
+    parse_creation,
+    public_origin,
+    validate_creation_headers,
+)
+
+
+@pytest.mark.parametrize(
+    "media_type",
+    [
+        "application/json",
+        " Application/JSON ",
+        "application/json; charset=utf-8",
+        'application/json; charset="utf-8"; version=1',
+    ],
+)
+def test_write_headers_accept_json_and_same_origin(media_type: str) -> None:
+    validate_creation_headers(
+        media_type, "http://127.0.0.1:5173", "http://127.0.0.1:5173"
+    )
+    validate_creation_headers(media_type, None, "http://127.0.0.1:5173")
+
+
+@pytest.mark.parametrize(
+    "media_type",
+    [
+        None,
+        "",
+        "text/plain",
+        "application/jsonp",
+        "application/json; charset",
+        'application/json; charset="utf-8',
+    ],
+)
+def test_write_headers_reject_invalid_media_type(media_type: str | None) -> None:
+    with pytest.raises(RequestError) as failure:
+        validate_creation_headers(media_type, None, "https://example.com")
+    assert failure.value.status == 415
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "null",
+        "https://other.example",
+        "http://example.com",
+        "https://example.com:444",
+        "https://example.com/",
+    ],
+)
+def test_write_headers_reject_untrusted_origin(origin: str) -> None:
+    with pytest.raises(RequestError) as failure:
+        validate_creation_headers("application/json", origin, "https://example.com")
+    assert failure.value.status == 403
 
 
 @pytest.mark.parametrize(

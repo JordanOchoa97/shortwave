@@ -6,7 +6,7 @@ export WORKER_PORT VITE_PORT STATE_DIR PUBLIC_ORIGIN DEFAULT_PUBLIC_ORIGIN
 
 resolve_state = state="$$STATE_DIR"; case "$$state" in /*) ;; *) state="$$PWD/$$state";; esac
 
-.PHONY: setup migrate dev-worker dev-frontend build start lint typecheck test-backend integration concurrency persistence security verify
+.PHONY: setup migrate dev-worker dev-frontend build start lint typecheck test-backend test-frontend integration concurrency persistence install-browsers e2e security verify
 
 setup:
 	sh scripts/local-env.sh npm ci --no-audit --no-fund
@@ -33,6 +33,7 @@ start dev-worker: build
 
 lint:
 	cd backend && sh ../scripts/local-env.sh uv run --locked ruff check --config pyproject.toml src tests ../scripts
+	sh scripts/local-env.sh npm run lint --workspace @shortwave/frontend
 
 typecheck:
 	cd backend && sh ../scripts/local-env.sh uv run --locked mypy src tests
@@ -41,10 +42,18 @@ typecheck:
 test-backend:
 	cd backend && sh ../scripts/local-env.sh uv run --locked pytest
 
-integration concurrency persistence:
+test-frontend:
+	sh scripts/local-env.sh npm run test --workspace @shortwave/frontend
+
+install-browsers:
+	sh scripts/local-env.sh playwright install chromium --no-shell
+
+integration concurrency persistence e2e:
 	+sh scripts/local-env.sh env WORKER_PORT="$$WORKER_PORT" VITE_PORT="$$VITE_PORT" python3 -I -B scripts/verify_backend.py $@
 
 security:
 	sh scripts/local-env.sh python3 -I -B scripts/scan_secrets.py
 
-verify: lint typecheck test-backend integration security
+verify: lint typecheck test-backend test-frontend security
+	+$(MAKE) integration
+	+$(MAKE) e2e
