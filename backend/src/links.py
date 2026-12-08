@@ -31,6 +31,7 @@ class LinkResponse(TypedDict):
 class LinkSummary(TypedDict):
     totalLinks: int
     totalClicks: int
+    clicksToday: int
 
 
 class LinkList(TypedDict):
@@ -73,11 +74,12 @@ def link_response(link: Link, origin: str) -> LinkResponse:
     }
 
 
-def summarize(links: list[Link], origin: str) -> LinkList:
+def summarize(links: list[Link], origin: str, clicks_today: int) -> LinkList:
     return {
         "links": [link_response(link, origin) for link in links],
         "summary": {
             "totalLinks": len(links),
             "totalClicks": sum(link.click_count for link in links),
+            "clicksToday": clicks_today,
         },
     }

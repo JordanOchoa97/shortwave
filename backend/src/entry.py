@@ -1,4 +1,6 @@
+import re
 from contextlib import suppress
+from datetime import UTC, datetime
 from typing import cast
 from urllib.parse import urlsplit
 
@@ -6,6 +8,7 @@ from js import URL
 from pyodide.ffi import JsException
 from workers import Request, Response, WorkerEntrypoint
 
+from analytics import utc_date
 from links import (
     CODE_PATTERN,
     ShortCodeExhausted,
@@ -88,6 +91,21 @@ class Default(WorkerEntrypoint):
             )
 
     async def handle_api(self, request: Request, path: str, method: str) -> Response:
+        analytics = re.fullmatch(r"/api/links/([^/]*)/analytics", path)
+        if analytics:
+            code = analytics[1]
+            if not CODE_PATTERN.fullmatch(code):
+                return api_error(404, "NOT_FOUND", "Short link not found.")
+            if method != "GET":
+                return api_error(405, "METHOD_NOT_ALLOWED", "Use GET.", Allow="GET")
+            result = await LinkStore(self.env.DB).analytics(
+                code, utc_date(datetime.now(UTC))
+            )
+            return (
+                json_response(result)
+                if result is not None
+                else api_error(404, "NOT_FOUND", "Short link not found.")
+            )
         if path != "/api/links":
             return api_error(404, "NOT_FOUND", "The API endpoint was not found.")
         if method not in {"GET", "POST"}:
@@ -108,7 +126,8 @@ class Default(WorkerEntrypoint):
 
         store = LinkStore(self.env.DB)
         if method == "GET":
-            return json_response(summarize(await store.list(), origin))
+            links, clicks_today = await store.list(utc_date(datetime.now(UTC)))
+            return json_response(summarize(links, origin, clicks_today))
         validate_creation_headers(
             request.headers.get("Content-Type"), request.headers.get("Origin"), origin
         )
@@ -127,8 +146,12 @@ class Default(WorkerEntrypoint):
                 status=405,
                 headers=NO_STORE | {"Allow": "GET, HEAD"},
             )
-        destination = await LinkStore(self.env.DB).destination(
-            path[1:], increment=method == "GET"
+        store = LinkStore(self.env.DB)
+        code = path[1:]
+        destination = (
+            await store.record_redirect(code, utc_date(datetime.now(UTC)))
+            if method == "GET"
+            else await store.destination(code)
         )
         if destination is None:
             return not_found(head=method == "HEAD")

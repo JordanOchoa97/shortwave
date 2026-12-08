@@ -1,6 +1,6 @@
 # Requirements traceability
 
-Update a row after its full acceptance check runs and cite the result. [P1 verification](p1-verification.md) records the core backend and its hosted gate. [P2 verification](p2-verification.md) records the dashboard, browser, and regression checks. Requirements that still depend on analytics, hosted P2 CI, or final release verification remain pending. The [development plan](plan.md) defines the stages.
+Update a row after its full acceptance check runs and cite the result. [P1 verification](p1-verification.md) records the core backend, [P2 verification](p2-verification.md) records the dashboard and hosted gate, and [P3 verification](p3-verification.md) records analytics. Hosted P3, final release verification, optional deployment, and submission requirements remain pending. The [development plan](plan.md) defines the stages.
 
 | ID | Requirement and acceptance evidence | Stage | Status |
 | --- | --- | --- | --- |
@@ -20,15 +20,15 @@ Update a row after its full acceptance check runs and cite the result. [P1 verif
 | SW-14 | Ship a consistent, responsive dashboard with a header, URL form, every link, and real total links and clicks. Review mobile and desktop views and long URLs. | P2 | [Verified locally](p2-verification.md) |
 | SW-15 | Handle loading, empty, success, and error states. Verify invalid URL, request failure, and clipboard failure feedback in the frontend. | P2 | [Verified locally](p2-verification.md) |
 | SW-16 | Provide copy and open actions. Invalidate server data after creation and refresh counts on return. Verify the end-to-end flow in a browser. | P2 | [Verified locally](p2-verification.md) |
-| SW-17 | Support keyboard navigation, semantic labels, visible focus, and sufficient contrast. Review the dashboard and analytics at desktop and mobile sizes. | P2, P3 | Pending |
-| SW-18 | Add daily analytics only after mandatory functionality passes. Verify dashboard clicks today and each link's lifetime count, count today, and seven-day average. | P3 | Pending |
-| SW-19 | Display an accessible analytics dialog or drawer with seven consecutive UTC days ending today, including zero-click days. Check UTC labeling, boundary dates, and chart data access. | P3 | Pending |
-| SW-20 | Update lifetime and daily counters together through a supported D1 transaction. Verify concurrency, rollback, and no writes for unknown links. | P3 | Pending |
-| SW-21 | Store only aggregate daily counts without visitor data or individual events. Preserve existing lifetime totals through migration and explain analytics value and limitations in the README. | P3 | Pending |
+| SW-17 | Support keyboard navigation, semantic labels, visible focus, and sufficient contrast. Review the dashboard and analytics at desktop and mobile sizes. | P2, P3 | [Verified locally](p3-verification.md#observed-results) |
+| SW-18 | Add daily analytics only after mandatory functionality passes. Verify dashboard clicks today and each link's lifetime count, count today, and seven-day average. | P3 | [Verified locally](p3-verification.md#observed-results) |
+| SW-19 | Display an accessible analytics dialog or drawer with seven consecutive UTC days ending today, including zero-click days. Check UTC labeling, boundary dates, and chart data access. | P3 | [Verified locally](p3-verification.md#observed-results) |
+| SW-20 | Update lifetime and daily counters together through a supported D1 transaction. Verify concurrency, rollback, and no writes for unknown links. | P3 | [Verified locally](p3-verification.md#observed-results) |
+| SW-21 | Store only aggregate daily counts without visitor data or individual events. Preserve existing lifetime totals through migration and explain analytics value and limitations in the README. | P3 | [Verified locally](p3-verification.md#api-and-storage) |
 | SW-22 | Use the selected frontend stack with strict TypeScript and the selected Python Worker tooling. Pin compatible versions and verify locked setup, lint, type checks, and production build. | P0–P4 | Pending |
 | SW-23 | Keep runtime free of AI integrations and remote credentials. Review dependency manifests, Worker bindings, and emitted client assets. | P4 | Pending |
 | SW-24 | Sanitize responses and logs, keep configuration and artifacts out of Git, and run Gitleaks. Review built assets and evidence for exposure. | P1–P4 | Pending |
-| SW-25 | Provide meaningful pytest and frontend unit tests. Run validation, code generation, collision behavior, business rules, and UI states. | P1–P3 | Pending |
+| SW-25 | Provide meaningful pytest and frontend unit tests. Run validation, code generation, collision behavior, business rules, and UI states. | P1–P3 | [Verified locally](p3-verification.md#observed-results) |
 | SW-26 | Run real Worker/D1 integration and Playwright checks with deterministic destinations, isolated data, and useful failure artifacts. Verify all required browser flows, analytics, and both layouts. | P1–P4 | Pending |
 | SW-27 | Provide a root Make workflow with executable setup, migration, development, build, start, and verification commands. Confirm reproducibility with npm and uv lockfiles. | P4 | Pending |
 | SW-28 | Run GitHub Actions on pushes and pull requests from locked installs through secret scanning, lint, type checks, unit tests, build, local migrations, integration, and Playwright. Publish useful verification artifacts. | P4 | Pending |

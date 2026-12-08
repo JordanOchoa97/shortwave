@@ -3,8 +3,11 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Dashboard } from "../src/Dashboard";
-import type { LinksResponse, ShortLink } from "../src/features/links/api";
+import { getAnalytics, type LinkAnalytics, type LinksResponse, type ShortLink } from "../src/features/links/api";
+import { formatDate, formatDay, untilNextUtcDay } from "../src/features/links/dates";
 import { validateDestination } from "../src/features/links/validation";
+
+vi.mock("../src/features/links/ActivityChart", () => ({ default: () => null }));
 
 const destination = "https://example.com/shortwave?ref=unit#links";
 const link: ShortLink = {
@@ -16,7 +19,8 @@ const link: ShortLink = {
 };
 
 function listing(...links: ShortLink[]): LinksResponse {
-  return { links, summary: { totalLinks: links.length, totalClicks: links.reduce((sum, item) => sum + item.clickCount, 0) } };
+  const totalClicks = links.reduce((sum, item) => sum + item.clickCount, 0);
+  return { links, summary: { totalLinks: links.length, totalClicks, clicksToday: totalClicks } };
 }
 
 function reply(data: unknown, status = 200) {
@@ -50,16 +54,18 @@ describe("link listing", () => {
     expect(screen.queryByText("0")).not.toBeInTheDocument();
     pending.resolve(reply(listing()));
     expect(await screen.findByText("No links yet")).toBeVisible();
-    expect(screen.getAllByRole("definition").map((item) => item.textContent)).toEqual(["0", "0"]);
+    expect(screen.getAllByRole("definition").map((item) => item.textContent)).toEqual(["0", "0", "0"]);
   });
 
   it("renders real totals and accessible actions alongside every link", async () => {
-    mount(vi.fn().mockResolvedValue(reply(listing({ ...link, clickCount: 5401 }))));
+    const data = listing({ ...link, clickCount: 5401 });
+    mount(vi.fn().mockResolvedValue(reply({ ...data, summary: { ...data.summary, clicksToday: 19 } })));
     const table = await screen.findByRole("table", { name: "All links" });
     expect(within(table).getByText(destination)).toBeVisible();
     expect(within(table).getByText("Dec 7, 2026")).toBeVisible();
-    expect(screen.getAllByRole("definition").map((item) => item.textContent)).toEqual(["1", "5,401"]);
+    expect(screen.getAllByRole("definition").map((item) => item.textContent)).toEqual(["1", "5,401", "19"]);
     expect(within(table).getByRole("button", { name: "Copy short link Wave01" })).toBeEnabled();
+    expect(within(table).getByRole("button", { name: "View analytics for Wave01" })).toBeEnabled();
     const open = within(table).getByRole("link", { name: "Open short link Wave01 in a new tab" });
     expect(open).toHaveAttribute("href", link.shortUrl);
     expect(open).toHaveAttribute("target", "_blank");
@@ -78,7 +84,7 @@ describe("link listing", () => {
   });
 
   it("rejects a malformed success response", async () => {
-    mount(vi.fn().mockResolvedValue(reply({ links: [{ ...link, shortUrl: "javascript:void(0)" }], summary: { totalLinks: 1, totalClicks: 0 } })));
+    mount(vi.fn().mockResolvedValue(reply(listing({ ...link, shortUrl: "javascript:void(0)" }))));
     expect(await screen.findByRole("alert")).toHaveTextContent("unexpected response");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
@@ -241,6 +247,147 @@ describe("copying links", () => {
     expect(await screen.findByText(/Select the short URL/)).toBeVisible();
     expect(screen.queryByText("Copied")).not.toBeInTheDocument();
     expect(screen.getByText(link.shortUrl)).toBeVisible();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    const manual = screen.getByRole<HTMLInputElement>("textbox", { name: "Short URL to copy for Wave01" });
+    expect(manual).toHaveFocus();
+    expect(manual).toHaveAttribute("readonly");
+    expect(manual.value.slice(manual.selectionStart ?? 0, manual.selectionEnd ?? 0)).toBe(link.shortUrl);
+  });
+});
+
+const analyticsPath = (code: string) => `/api/links/${code}/analytics`;
+
+function analyticsFixture(code: string, today = 0, lifetime = today): LinkAnalytics {
+  return {
+    shortCode: code, totalClicks: lifetime, clicksToday: today, dailyAverage: today / 7, timezone: "UTC",
+    dailyClicks: Array.from({ length: 7 }, (_, index) => ({ date: `2026-12-0${index + 1}`, clickCount: index === 6 ? today : 0 })),
+  };
+}
+
+const analyticsButton = (code = link.shortCode) => screen.getByRole("button", { name: `View analytics for ${code}` });
+
+describe("link analytics", () => {
+  it("loads analytics on demand, announces errors, retries, and displays the seven UTC counts", async () => {
+    const pending = deferred();
+    const fetch = vi.fn().mockResolvedValueOnce(reply(listing(link))).mockReturnValueOnce(pending.response)
+      .mockResolvedValueOnce(reply(analyticsFixture(link.shortCode, 9, 30)));
+    mount(fetch);
+    await screen.findByRole("table");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await userEvent.click(analyticsButton());
+    const dialog = within(await screen.findByRole("dialog", { name: "Link analytics" }));
+    expect(dialog.getByText(link.shortUrl)).toBeVisible();
+    expect(dialog.getByRole("status")).toHaveTextContent("Loading analytics");
+    expect(dialog.queryByRole("definition")).not.toBeInTheDocument();
+    expect(fetch).toHaveBeenLastCalledWith(analyticsPath(link.shortCode), expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    pending.resolve(apiError("SERVICE_UNAVAILABLE", "Try again later.", 503));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Try again later.");
+    await userEvent.click(dialog.getByRole("button", { name: "Try again" }));
+    const table = await dialog.findByRole("table", { name: "Daily click counts in UTC" });
+    expect(within(table).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["0", "0", "0", "0", "0", "0", "9"]);
+    expect(dialog.getAllByRole("definition").map((total) => total.textContent)).toEqual(["30", "9", "1.3"]);
+  });
+
+  it("distinguishes an unavailable link from a zero-activity window", async () => {
+    mount(vi.fn().mockResolvedValueOnce(reply(listing(link)))
+      .mockResolvedValueOnce(apiError("NOT_FOUND", "Short link not found.", 404)));
+    await userEvent.click(await screen.findByRole("button", { name: /View analytics/ }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("This link is unavailable.");
+    expect(dialog.queryByText("No clicks in this period.")).not.toBeInTheDocument();
+    expect(dialog.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("ignores the previous link's late response and refetches after reopening", async () => {
+    const other = { ...link, shortCode: "Wave02", shortUrl: "http://127.0.0.1:8787/Wave02" };
+    const pending = deferred();
+    const fetch = vi.fn().mockResolvedValueOnce(reply(listing(link, other))).mockReturnValueOnce(pending.response)
+      .mockResolvedValueOnce(reply(analyticsFixture(other.shortCode)))
+      .mockResolvedValueOnce(reply(analyticsFixture(link.shortCode, 2)));
+    mount(fetch);
+    await userEvent.click(await screen.findByRole("button", { name: `View analytics for ${link.shortCode}` }));
+    await screen.findByText("Loading analytics…");
+    await userEvent.click(screen.getByRole("button", { name: "Close analytics" }));
+    expect(analyticsButton()).toHaveFocus();
+    await userEvent.click(analyticsButton(other.shortCode));
+    const otherDialog = within(screen.getByRole("dialog"));
+    expect(await otherDialog.findByText("No clicks in this period.")).toBeVisible();
+    await act(async () => pending.resolve(reply(analyticsFixture(link.shortCode, 12))));
+    expect(otherDialog.getByText(other.shortUrl)).toBeVisible();
+    expect(otherDialog.getAllByRole("definition").map((value) => value.textContent)).toEqual(["0", "0", "0.0"]);
+    await userEvent.click(otherDialog.getByRole("button", { name: "Close analytics" }));
+    await userEvent.click(analyticsButton());
+    await waitFor(() => expect(within(screen.getByRole("dialog")).getAllByRole("definition")[0]).toHaveTextContent("2"));
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("refreshes the open dialog on return and ignores an older analytics result", async () => {
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const older = deferred();
+    let reads = 0;
+    const fetch = vi.fn((url: string) => {
+      if (url === "/api/links") return Promise.resolve(reply(listing(link)));
+      reads += 1;
+      if (reads === 2) return older.response;
+      return Promise.resolve(reply(analyticsFixture(link.shortCode, reads >= 3 ? 1 : 0)));
+    });
+    mount(fetch);
+    await userEvent.click(await screen.findByRole("button", { name: /View analytics/ }));
+    const dialog = within(screen.getByRole("dialog"));
+    await dialog.findByText("No clicks in this period.");
+    const returnToDashboard = () => {
+      focused.mockReturnValue(false);
+      fireEvent.blur(window);
+      focused.mockReturnValue(true);
+      fireEvent.focus(window);
+    };
+    returnToDashboard();
+    expect(await dialog.findByText("Refreshing analytics…")).toBeVisible();
+    expect(dialog.getByText("No clicks in this period.")).toBeVisible();
+    returnToDashboard();
+    await waitFor(() => expect(dialog.getAllByRole("definition")[1]).toHaveTextContent(/^1$/));
+    await act(async () => older.resolve(reply(analyticsFixture(link.shortCode))));
+    expect(dialog.getAllByRole("definition")[1]).toHaveTextContent(/^1$/);
+    expect(reads).toBe(3);
+  });
+
+  it.each([
+    { shortCode: "Other1" }, { shortCode: "invalid code" }, { timezone: "local" },
+    { totalClicks: -1 }, { totalClicks: 2 ** 53 }, { clicksToday: 2 }, { dailyAverage: -1 }, { dailyAverage: 0.3 },
+    { dailyClicks: analyticsFixture(link.shortCode).dailyClicks.slice(1) },
+    { dailyClicks: [...analyticsFixture(link.shortCode).dailyClicks].reverse() },
+    { dailyClicks: analyticsFixture(link.shortCode).dailyClicks.map((day, index) => index === 5 ? { ...day, date: "2026-02-30" } : day) },
+  ])("rejects invalid analytics payload %j", async (override) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply({ ...analyticsFixture(link.shortCode), ...override })));
+    await expect(getAnalytics(link.shortCode, new AbortController().signal)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+  });
+});
+
+describe("UTC display and rollover", () => {
+  it.each(["2026-12-07T23:01:00-01:00", "2026-12-08T00:01:00Z", "2026-12-08T14:01:00+14:00"])(
+    "formats %s as December 8 in UTC", (timestamp) => {
+      expect(formatDate(timestamp)).toBe("Dec 8, 2026");
+      expect(formatDay("2026-12-08")).toBe("Dec 8");
+    },
+  );
+
+  it("refreshes once at UTC midnight while the dashboard stays open", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T23:59:59.980Z"));
+    const fetch = vi.fn().mockImplementation(() => Promise.resolve(reply(listing())));
+    const dashboard = mount(fetch);
+    try {
+      expect(untilNextUtcDay(Date.now())).toBe(20);
+      await act(async () => vi.advanceTimersByTimeAsync(19));
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await act(async () => vi.advanceTimersByTimeAsync(2));
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      dashboard.unmount();
+      vi.useRealTimers();
+    }
   });
 });
 

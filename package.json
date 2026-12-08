@@ -7,6 +7,9 @@
   "workspaces": [
     "frontend"
   ],
+  "dependencies": {
+    "react-is": "19.3.1"
+  },
   "devDependencies": {
     "@types/node": "24.19.4",
     "wrangler": "4.171.1"

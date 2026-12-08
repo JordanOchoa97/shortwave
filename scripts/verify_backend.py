@@ -14,11 +14,12 @@ from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from html.parser import HTMLParser
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from shutil import copyfile
 from threading import Thread
 from urllib.parse import quote
 
@@ -253,11 +254,61 @@ def listing(port: int) -> dict:
         reverse=True,
     )
     assert links == ordered, links
-    assert result["summary"] == {
-        "totalLinks": len(links),
-        "totalClicks": sum(link["clickCount"] for link in links),
-    }, result
+    summary = result["summary"]
+    assert summary.keys() == {"totalLinks", "totalClicks", "clicksToday"}, result
+    assert summary["totalLinks"] == len(links), result
+    assert summary["totalClicks"] == sum(link["clickCount"] for link in links), result
+    assert (
+        type(summary["clicksToday"]) is int
+        and 0 <= summary["clicksToday"] <= summary["totalClicks"]
+    ), result
     return result
+
+
+def today_utc() -> date:
+    return datetime.now(UTC).date()
+
+
+def analytics(port: int, code: str) -> dict:
+    day_before = today_utc()
+    response = request(port, f"{API}/{code}/analytics")
+    result = response.json()
+    assert response.headers["cache-control"] == "no-store"
+    assert result.keys() == {
+        "shortCode",
+        "totalClicks",
+        "clicksToday",
+        "dailyAverage",
+        "timezone",
+        "dailyClicks",
+    }
+    assert result["shortCode"] == code and result["timezone"] == "UTC"
+    assert len(result["dailyClicks"]) == 7
+    days = [date.fromisoformat(row["date"]) for row in result["dailyClicks"]]
+    assert days[-1] in {day_before, today_utc()}, days
+    assert days == [days[-1] - timedelta(days=offset) for offset in range(6, -1, -1)]
+    counts = [row["clickCount"] for row in result["dailyClicks"]]
+    assert all(type(value) is int and value >= 0 for value in counts), counts
+    assert (
+        result["clicksToday"] == counts[-1]
+        and result["dailyAverage"] == sum(counts) / 7
+    )
+    assert type(result["totalClicks"]) is int and result["totalClicks"] >= sum(counts)
+    return result
+
+
+def analytics_counts(result: dict) -> dict[str, int]:
+    return {row["date"]: row["clickCount"] for row in result["dailyClicks"]}
+
+
+def check_summary(port: int) -> None:
+    before = today_utc()
+    result = listing(port)
+    expected = sum(
+        analytics(port, row["shortCode"])["clicksToday"] for row in result["links"]
+    )
+    if today_utc() == before:
+        assert result["summary"]["clicksToday"] == expected, result
 
 
 def redirect(port: int, link: dict, method: str = "GET") -> None:
@@ -310,6 +361,11 @@ def check_missing(port: int, links: list[dict]) -> None:
         assert_error(request(port, endpoint, headers=NAVIGATION), 404, "NOT_FOUND")
     for endpoint in ("/api/probe/batch", "/api/probe/rollback"):
         assert_error(request(port, endpoint, "POST"), 404, "NOT_FOUND")
+    for code in (unknown, "invalid-length", encoded, "abc%2F12"):
+        assert_error(request(port, f"{API}/{code}/analytics"), 404, "NOT_FOUND")
+    denied = request(port, f"{API}/{path}/analytics", "POST")
+    assert_error(denied, 405, "METHOD_NOT_ALLOWED")
+    assert denied.headers["allow"] == "GET"
 
 
 def check_assets(port: int, *, dev: bool) -> None:
@@ -338,7 +394,7 @@ def check_assets(port: int, *, dev: bool) -> None:
 def check_core(port: int) -> tuple[dict, dict]:
     assert listing(port) == {
         "links": [],
-        "summary": {"totalLinks": 0, "totalClicks": 0},
+        "summary": {"totalLinks": 0, "totalClicks": 0, "clicksToday": 0},
     }
     json_headers = {"Content-Type": "application/json"}
     valid_body = json.dumps({"url": DESTINATION}).encode()
@@ -376,7 +432,11 @@ def check_core(port: int) -> tuple[dict, dict]:
     denied = request(port, API, "PUT")
     assert_error(denied, 405, "METHOD_NOT_ALLOWED")
     assert denied.headers["allow"] == "GET, POST"
-    assert listing(port)["summary"] == {"totalLinks": 0, "totalClicks": 0}
+    assert listing(port)["summary"] == {
+        "totalLinks": 0,
+        "totalClicks": 0,
+        "clicksToday": 0,
+    }
 
     first = create(port, origin(port))
     other = create(
@@ -396,8 +456,14 @@ def check_core(port: int) -> tuple[dict, dict]:
     }
     denied = request(port, f"/{first['shortCode']}", "POST")
     assert denied.status == 405 and denied.headers["allow"] == "GET, HEAD"
+    for row in (first, other):
+        initial = analytics(port, row["shortCode"])
+        assert initial["totalClicks"] == 0 and not any(
+            analytics_counts(initial).values()
+        )
     redirect(port, first, "HEAD")
     assert listing(port) == before
+    assert analytics(port, first["shortCode"])["totalClicks"] == 0
     redirect(port, first)
     first["clickCount"] = 1
     assert (
@@ -410,6 +476,10 @@ def check_core(port: int) -> tuple[dict, dict]:
     )
     check_assets(port, dev=False)
     check_missing(port, [first, other])
+    counted = analytics(port, first["shortCode"])
+    assert counted["totalClicks"] == sum(analytics_counts(counted).values()) == 1
+    assert analytics(port, other["shortCode"])["totalClicks"] == 0
+    check_summary(port)
     print(
         "Core API passed: validation, body limits, 201/200 responses, listing, 405, GET/HEAD, and 404 routes."
     )
@@ -417,14 +487,25 @@ def check_core(port: int) -> tuple[dict, dict]:
 
 
 def check_concurrency(port: int, link: dict, other: dict) -> None:
+    before_day = today_utc()
     before = listing(port)
     count = link["clickCount"]
+    previous = analytics(port, link["shortCode"])
 
     def visit(_: int) -> None:
         redirect(port, link)
 
+    def read_snapshots() -> None:
+        for _ in range(12):
+            snapshot = analytics(port, link["shortCode"])
+            assert snapshot["totalClicks"] == sum(
+                analytics_counts(snapshot).values()
+            ), snapshot
+
     with ThreadPoolExecutor(max_workers=10) as executor:
+        reader = executor.submit(read_snapshots)
         list(executor.map(visit, range(CONCURRENT_REDIRECTS)))
+        reader.result()
     link["clickCount"] += CONCURRENT_REDIRECTS
     after = listing(port)
     assert {item["shortCode"]: item for item in after["links"]} == {
@@ -435,17 +516,43 @@ def check_concurrency(port: int, link: dict, other: dict) -> None:
         after["summary"]["totalClicks"]
         == before["summary"]["totalClicks"] + CONCURRENT_REDIRECTS
     )
+    current = analytics(port, link["shortCode"])
+    assert current["totalClicks"] == link["clickCount"]
+    assert (
+        sum(analytics_counts(current).values())
+        - sum(analytics_counts(previous).values())
+        == CONCURRENT_REDIRECTS
+    )
+    if before_day == today_utc():
+        assert current["clicksToday"] - previous["clicksToday"] == CONCURRENT_REDIRECTS
+        assert (
+            after["summary"]["clicksToday"] - before["summary"]["clicksToday"]
+            == CONCURRENT_REDIRECTS
+        )
+    assert not any(analytics_counts(analytics(port, other["shortCode"])).values())
+    check_summary(port)
     print(
-        f"Concurrency: 100/100 HTTP 302 responses, count {count} -> {link['clickCount']}, unrelated link unchanged."
+        f"Concurrency: 100/100 HTTP 302 responses; lifetime {count} -> {link['clickCount']}; daily +100; coherent concurrent reads; unrelated link unchanged."
     )
 
 
-def check_persistence(port: int, link: dict, public_origin: str) -> None:
+def check_persistence(
+    port: int, link: dict, public_origin: str, previous: dict
+) -> None:
     code = link["shortCode"]
     expected = link | {"shortUrl": f"{public_origin}/{code}"}
     assert (
         next(item for item in listing(port)["links"] if item["shortCode"] == code)
         == expected
+    )
+    current = analytics(port, code)
+    assert current["totalClicks"] == previous["totalClicks"]
+    previous_counts, current_counts = (
+        analytics_counts(previous),
+        analytics_counts(current),
+    )
+    assert all(
+        current_counts[day] == previous_counts.get(day, 0) for day in current_counts
     )
     redirect(port, link)
     expected["clickCount"] += 1
@@ -453,8 +560,11 @@ def check_persistence(port: int, link: dict, public_origin: str) -> None:
         next(item for item in listing(port)["links"] if item["shortCode"] == code)
         == expected
     )
+    after = analytics(port, code)
+    assert after["totalClicks"] == expected["clickCount"]
+    assert sum(analytics_counts(after).values()) == expected["clickCount"]
     print(
-        f"Persistence: fresh Worker read all stored fields; count {link['clickCount']} -> {expected['clickCount']}."
+        f"Persistence: fresh Worker read the link and daily counts; both counters {link['clickCount']} -> {expected['clickCount']}."
     )
 
 
@@ -464,6 +574,173 @@ def migrate(state: str) -> None:
         status = process.wait(timeout=60)
         if status:
             raise subprocess.CalledProcessError(status, command)
+
+
+def local_d1(
+    state: str, *options: str, config: str = "backend/wrangler.jsonc"
+) -> list[dict]:
+    command = [
+        "wrangler",
+        "d1",
+        *options,
+        "--config",
+        config,
+        "--local",
+        "--persist-to",
+        str(Path(state).resolve()),
+    ]
+    with tempfile.TemporaryFile(mode="w+") as log:
+        with process_group(command, log=log) as process:
+            result = process.wait(timeout=60)
+        log.seek(0)
+        output = log.read()
+    if result:
+        print(output)
+        raise subprocess.CalledProcessError(result, command)
+    return json.loads(output) if "--json" in options else []
+
+
+def daily_rows(state: str) -> list[dict]:
+    (result,) = local_d1(
+        state,
+        "execute",
+        "DB",
+        "--json",
+        "--command",
+        "SELECT short_code, date, click_count FROM daily_clicks ORDER BY short_code, date",
+    )
+    assert result["success"]
+    return result["results"]
+
+
+def verify_upgrade(directory: Path, port: int) -> None:
+    legacy_state = str(directory / "upgrade")
+    migration_dir = directory / "legacy-migrations"
+    migration_dir.mkdir()
+    copyfile(
+        "backend/migrations/product/0001_links.sql", migration_dir / "0001_links.sql"
+    )
+    config = json.loads(
+        "\n".join(
+            line
+            for line in Path("backend/wrangler.jsonc").read_text().splitlines()
+            if not line.lstrip().startswith("//")
+        )
+    )
+    (binding,) = config["d1_databases"]
+    legacy_config = directory / "legacy.json"
+    legacy_config.write_text(
+        json.dumps(
+            {
+                "name": config["name"],
+                "d1_databases": [binding | {"migrations_dir": migration_dir.name}],
+            }
+        )
+    )
+    local_d1(legacy_state, "migrations", "apply", "DB", config=str(legacy_config))
+    local_d1(
+        legacy_state,
+        "execute",
+        "DB",
+        "--command",
+        """
+        INSERT INTO links (short_code, original_url, click_count, created_at)
+        VALUES ('legacy', 'https://example.com/legacy', 20, '2026-01-01T00:00:00Z'),
+               ('second', 'https://example.com/second', 5, '2026-01-01T00:00:00Z')
+    """,
+    )
+    migrate(legacy_state)
+    assert not daily_rows(legacy_state), "Migration fabricated daily activity"
+    with server(
+        directory / "upgrade.log",
+        port,
+        "start",
+        STATE_DIR=legacy_state,
+        WORKER_PORT=port,
+    ) as worker:
+        wait_for(worker, port, API)
+        snapshot = listing(port)
+        assert snapshot["summary"] == {
+            "totalLinks": 2,
+            "totalClicks": 25,
+            "clicksToday": 0,
+        }
+        assert {
+            row["shortCode"]: (row["originalUrl"], row["clickCount"], row["createdAt"])
+            for row in snapshot["links"]
+        } == {
+            "legacy": ("https://example.com/legacy", 20, "2026-01-01T00:00:00Z"),
+            "second": ("https://example.com/second", 5, "2026-01-01T00:00:00Z"),
+        }
+        assert not any(analytics_counts(analytics(port, "legacy")).values())
+    print(
+        "Migration upgrade: preserved P2 records and lifetime totals, with no fabricated daily buckets."
+    )
+
+    day = today_utc()
+    yesterday = day - timedelta(days=1)
+    old = day - timedelta(days=8)
+    local_d1(
+        legacy_state,
+        "execute",
+        "DB",
+        "--command",
+        f"""
+        INSERT INTO daily_clicks (short_code, date, click_count)
+        VALUES ('legacy', '{yesterday}', 3), ('legacy', '{old}', 9), ('second', '{day}', 2);
+        CREATE TRIGGER fail_daily BEFORE INSERT ON daily_clicks WHEN NEW.short_code = 'legacy'
+        BEGIN SELECT RAISE(ABORT, 'analytics rollback fixture'); END;
+    """,
+    )
+    before_rows = daily_rows(legacy_state)
+    with server(
+        directory / "rollback.log",
+        port,
+        "start",
+        STATE_DIR=legacy_state,
+        WORKER_PORT=port,
+    ) as worker:
+        wait_for(worker, port, API)
+        prior = listing(port)
+        result = analytics(port, "legacy")
+        assert result["totalClicks"] == 20 and result["clicksToday"] == 0
+        assert sum(analytics_counts(result).values()) == 3 and str(
+            old
+        ) not in analytics_counts(result)
+        check_summary(port)
+        failed = request(port, "/legacy", headers=NAVIGATION).expect(503)
+        assert (
+            failed.body == b"Shortwave is temporarily unavailable."
+            and "location" not in failed.headers
+        )
+        after = listing(port)
+        assert prior["links"] == after["links"] == snapshot["links"]
+    assert daily_rows(legacy_state) == before_rows
+    local_d1(legacy_state, "execute", "DB", "--command", "DROP TRIGGER fail_daily")
+    with server(
+        directory / "rollback-recovery.log",
+        port,
+        "start",
+        STATE_DIR=legacy_state,
+        WORKER_PORT=port,
+    ) as worker:
+        wait_for(worker, port, API)
+        redirect(
+            port, next(row for row in snapshot["links"] if row["shortCode"] == "legacy")
+        )
+        recovered = analytics(port, "legacy")
+        assert (
+            recovered["totalClicks"] == 21
+            and sum(analytics_counts(recovered).values()) == 4
+        )
+        check_summary(port)
+    assert (
+        sum(row["click_count"] for row in daily_rows(legacy_state))
+        == sum(row["click_count"] for row in before_rows) + 1
+    )
+    print(
+        "Rollback: failing daily write returned sanitized 503; physical daily rows and both links were unchanged; removing the trigger restored both increments."
+    )
 
 
 def verify(directory: Path, suite: str) -> None:
@@ -497,6 +774,10 @@ def verify(directory: Path, suite: str) -> None:
             )
             assert recorded == link
             link = recorded
+            recorded_analytics = analytics(worker_port, link["shortCode"])
+    persisted = daily_rows(state)
+    assert {row["short_code"] for row in persisted} == {link["shortCode"]}
+    assert sum(row["click_count"] for row in persisted) == link["clickCount"]
     if suite == "concurrency":
         return
 
@@ -511,7 +792,16 @@ def verify(directory: Path, suite: str) -> None:
         PUBLIC_ORIGIN=override,
     ) as worker:
         wait_for(worker, worker_port, API)
-        check_persistence(worker_port, link, override)
+        check_persistence(worker_port, link, override, recorded_analytics)
+    restarted = daily_rows(state)
+    assert sum(row["click_count"] for row in restarted) == link["clickCount"] + 1
+    assert {row["short_code"] for row in restarted} == {link["shortCode"]}
+    old_days = {row["date"]: row["click_count"] for row in persisted}
+    new_days = {row["date"]: row["click_count"] for row in restarted}
+    assert old_days.keys() <= new_days.keys()
+    assert sorted(count - old_days.get(day, 0) for day, count in new_days.items()) == [
+        0
+    ] * (len(new_days) - 1) + [1]
     if suite == "persistence":
         return
 
@@ -567,6 +857,8 @@ def verify(directory: Path, suite: str) -> None:
             )
             redirect(vite_port, idn, "HEAD")
             assert listing(vite_port)["summary"]["totalLinks"] == 3
+            assert analytics(vite_port, idn["shortCode"])["totalClicks"] == 0
+            check_summary(vite_port)
     print(
         "Vite proxy passed: HMR, navigation and API 404s, relative API creation, and configured public origin."
     )
@@ -581,6 +873,7 @@ def verify(directory: Path, suite: str) -> None:
     ) as worker:
         wait_for(worker, worker_port, "/")
         assert_error(request(worker_port, API), 503, "SERVICE_UNAVAILABLE")
+        assert_error(request(worker_port, f"{API}/absent/analytics"), 503, "SERVICE_UNAVAILABLE")
         assert_error(
             request(
                 worker_port,
@@ -595,6 +888,7 @@ def verify(directory: Path, suite: str) -> None:
         unavailable = request(worker_port, "/absent", headers=NAVIGATION).expect(503)
         assert "location" not in unavailable.headers and b"SQL" not in unavailable.body
     print("Unavailable D1: sanitized HTTP 503 responses; no successful redirect.")
+    verify_upgrade(directory, worker_port)
 
 
 class BrowserDestination(BaseHTTPRequestHandler):
