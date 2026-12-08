@@ -4,7 +4,15 @@ Shortwave turns HTTP and HTTPS URLs into short links, tracks redirects, and show
 
 ## Working time
 
-The owner estimates **approximately five hours of total active project effort**, including architecture planning, implementation, AI-assisted development, independent reviews, verification, and documentation. The work log separately records **2 h 33 min 12 sec of measured Codex-assisted activity** through final evidence integration. Earlier planning, some reviews, and other owner activity lack precise timing. [Work log](AI_NOTES.md#work-log)
+The recorded milestones are from **December 7, 2026 (Mexico City time)**.
+
+- **Recorded start** — The repository was initialized at **16:57:06**. Earlier preparation and planning were not precisely timed.
+- **Last measured documentation milestone** — Evidence integration completed at **21:54:27**.
+- **Approximate total active project effort** — The owner confirmed an estimate of **five hours**, including architecture planning, implementation, AI-assisted development, independent reviews, verification, and documentation.
+- **Measured Codex-assisted activity** — **2 h 33 min 12 sec** through evidence integration.
+- **Breaks** — No substantial breaks were observed during measured sessions. Intervals between sessions were not fully tracked.
+
+The exact overall project start and end times were not recorded. [Work log](AI_NOTES.md#work-log)
 
 ## Quick start
 
