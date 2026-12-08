@@ -1,9 +1,9 @@
 import { ArrowUpRight, Check, Copy } from "lucide-react";
-import { useState } from "react";
-import { Button, ButtonLink } from "../../ui";
+import { useState, type ReactNode } from "react";
+import { Button, ButtonLink, Input } from "../../ui";
 import type { ShortLink } from "./api";
 
-export function LinkActions({ link, labeled = false }: { link: ShortLink; labeled?: boolean }) {
+export function LinkActions({ link, labeled = false, children }: { link: ShortLink; labeled?: boolean; children?: ReactNode }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const size = labeled ? "default" : "icon";
 
@@ -33,11 +33,16 @@ export function LinkActions({ link, labeled = false }: { link: ShortLink; labele
         >
           <ArrowUpRight aria-hidden="true" />{labeled && "Open"}
         </ButtonLink>
+        {children}
       </div>
       <p role="status" className={state === "idle" ? "sr-only" : `copy-feedback ${state}`}>
         {state === "copied" && "Copied"}
         {state === "failed" && "Couldn’t copy. Select the short URL to copy it manually."}
       </p>
+      {state === "failed" && (
+        <Input className="manual-copy" aria-label={`Short URL to copy for ${link.shortCode}`} value={link.shortUrl}
+          readOnly onFocus={(event) => event.currentTarget.select()} />
+      )}
     </div>
   );
 }

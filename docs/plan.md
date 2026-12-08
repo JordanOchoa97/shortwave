@@ -2,7 +2,7 @@
 
 ## Current state
 
-The foundation merged in PR #1 at `3f01411`, P0 in PR #2 at `48fca20`, and P1 in PR #4 at `402df728`. P1's [Issue #3 acceptance gate](https://github.com/JordanOchoa97/shortwave/issues/3) is closed, including Linux CI and Gitleaks. The [P1 evidence](p1-verification.md) records the independently reviewed hosted runs. The [P2 report](p2-verification.md) records dashboard verification. See the [requirements matrix](requirements.md).
+The foundation merged in PR #1 at `3f01411`, P0 in PR #2 at `48fca20`, P1 in PR #4 at `402df728`, and P2 in PR #5 at `875bd27`. P1's [Issue #3 acceptance gate](https://github.com/JordanOchoa97/shortwave/issues/3) is closed, including Linux CI and Gitleaks. The [P1 evidence](p1-verification.md) and [P2 evidence](p2-verification.md) record the completed hosted checks. See the [P3 report](p3-verification.md) and [requirements matrix](requirements.md) for analytics and remaining release work.
 
 ## P0 — Prove the local runtime and routing
 
@@ -53,9 +53,9 @@ Implement the dashboard, form, list, copy and open actions, feedback states, and
 | S-009 — Browser write protection | Check JSON media types and parameters, trusted and untrusted Origin headers, opaque origins, CLI requests, and unchanged storage after rejected writes. The P2 backend suite and browser suite cover both local modes. |
 | S-010 — Branded 404 | Keep the HTML status 404, `no-store`, empty HEAD body, accessible return link, and both local routes. The backend suite checks HTTP behavior and the browser suite checks the page, keyboard action, and styling. |
 
-Independent review and the hosted P2 workflow remain merge gates. [Engineering Review #003](https://github.com/JordanOchoa97/shortwave/pull/4#pullrequestreview-6232381086) · [P2 evidence](p2-verification.md)
+Independent review and the hosted P2 workflow completed before merge. [Engineering Review #003](https://github.com/JordanOchoa97/shortwave/pull/4#pullrequestreview-6232381086) · [P2 evidence](p2-verification.md#hosted-evidence)
 
-Engineering Review #004 identified S-011, focus refresh consistency, as a P2 merge gate. The regression holds a pre-redirect listing open, returns to the dashboard, then delivers the older response. Acceptance requires one new listing request, visible cached data during refresh, and the persisted click count after the new response. [S-011 evidence](p2-verification.md#engineering-review-004-follow-up)
+Engineering Review #004 identified S-011, focus refresh consistency, as a P2 merge gate. The regression holds a pre-redirect listing open, returns to the dashboard, then delivers the older response. The fixed implementation issues one new listing request, keeps cached data visible, and renders the newer persisted count. S-011 passed locally and in the corrected hosted workflow. [S-011 evidence](p2-verification.md#engineering-review-004-follow-up) · [Corrected PR CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47966211895)
 
 ## P3 — Add privacy-friendly analytics
 
@@ -65,12 +65,14 @@ Add the daily table, transactional dual writes, analytics API, and drawer or dia
 
 | Review | Finding | Follow-up |
 | --- | --- | --- |
-| Engineering Review #004 | S-012 | Provide a keyboard-accessible manual clipboard fallback. |
-| Engineering Review #004 | S-013 | Define the date formatting policy and test it independently of the host timezone. |
-| Design Review #001 | D-001 | Refine short URL typography. |
-| Design Review #001 | D-002 | Keep the copy feedback layout stable. |
-| Design Review #001 | D-003 | Refine invalid input focus styling. |
-| Design Review #001 | D-004 | Refine metric card proportions. |
+| Engineering Review #004 | S-012 | Clipboard rejection reveals a keyboard-focusable field that selects the entire URL. |
+| Engineering Review #004 | S-013 | Creation timestamps and daily labels use explicit UTC. Tests exercise offsets on both sides of midnight. |
+| Design Review #001 | D-001 | Short URLs use 14px type with a lighter weight and retain the whole URL. |
+| Design Review #001 | D-002 | Copy confirmation sits outside the row flow. Playwright compares action geometry before and after copying. |
+| Design Review #001 | D-003 | The focused invalid field uses a single error color with a visible outline. |
+| Design Review #001 | D-004 | Three balanced cards reflow to narrow screens with consistent metric alignment. |
+
+Hosted P3 CI and independent review remain required. [Local verification and screenshots](p3-verification.md)
 
 ## P4 — Harden verification and prepare submission
 

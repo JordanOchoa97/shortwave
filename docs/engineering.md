@@ -7,7 +7,7 @@
 - Require `application/json` on link creation, with syntactically valid parameters allowed. Explicit browser `Origin` values must equal the validated public origin, so mismatched and opaque origins receive 403. CLI clients can omit the header. This is a browser defense-in-depth control. Scripts can omit the header and public abuse remains possible.
 - Use parameterized SQL, cryptographically secure codes, relational constraints, and bounded collision retries. Apply [the API and origin rules](architecture.md) to prevent header injection, incorrect redirects, and cache bypass of click tracking.
 - Return sanitized errors. Avoid logging full destination URLs, request bodies, credentials, or tokens. The user-supplied destinations remain visible on the shared dashboard by design.
-- Keep visitor data out of analytics. Aggregate only by link and UTC date. Inspect generated assets, verification artifacts, and demo evidence for sensitive values before sharing.
+- Keep visitor data out of analytics. Aggregate only by link and UTC date. The Worker writes lifetime and daily counts in one D1 batch, and analytics GETs use a single bounded read. Use explicit UTC for displayed timestamps, calendar labels, and the dashboard's midnight refresh. Inspect generated assets, verification artifacts, and demo evidence for sensitive values before sharing.
 - Scan the repository with Gitleaks and keep local configuration, dependencies, generated output, and D1 files out of Git. Ignore rules support that workflow and do not protect already tracked content.
 - Public link creation and redirects can be abused for phishing, spam, or malicious destinations. Public use requires explicit approval and a documented review of the absence of rate limiting, abuse detection, ownership controls, and moderation.
 
@@ -17,7 +17,7 @@ Use Node.js 24 with npm and Python 3.13 with uv as the host baseline. Pin compat
 
 Local execution needs no Cloudflare credentials. Keep tool caches inside the workspace where supported and generated data in ignored paths. Add an example environment file only when real environment settings require one. Use placeholders and never put secrets into the frontend build.
 
-Use the root Make workflow documented in the [README](../README.md). Default product state is `.wrangler/shortwave`. Backend verification uses a fresh state directory and checks listener closure before restarting on that same path. Browser verification uses separate Worker and Vite databases, ephemeral ports, isolated Chromium contexts, and a loopback destination for the real redirect. The layout-only stress case supplies controlled API fixtures to exercise long URLs and large counts.
+Use the root Make workflow documented in the [README](../README.md). Default product state is `.wrangler/shortwave`. Backend verification uses fresh and P2-upgrade scratch databases and checks listener closure before restarting on the same path. Rollback is induced only in the isolated upgrade database using a temporary trigger, and Wrangler reads the actual daily rows after the Worker stops. Browser verification uses separate Worker and Vite databases, ephemeral ports, isolated Chromium contexts, and a loopback destination for the real redirect. The layout-only stress case supplies controlled API fixtures to exercise long URLs and large counts.
 
 ## Testing and verification
 
@@ -27,13 +27,13 @@ Use the root Make workflow documented in the [README](../README.md). Default pro
 | React with Vitest, React Testing Library, strict TypeScript, and ESLint | Form and server-feedback states, counts after refetch, clipboard failure, and accessible analytics interactions. Assert observable behavior. |
 | Worker and local D1 integration | Assert API statuses, response fields, initial count, validation and protocol errors, duplicate destinations, list and read persistence, redirect `Location` and `Cache-Control`, 404, no HEAD increments, exact concurrent deltas, rollback, and analytics consistency. Run against the actual Cloudflare runtime with migrations applied. |
 | Worker restart | Create a link and increment its count, stop the Worker, restart with the same config and state directory, then verify the same link and count. |
-| Playwright | Verify real creation, copy, redirects, focus refresh, form errors, 404 navigation, Vite, and mobile rendering. Check accessibility with axe and capture failure traces and screenshots. Analytics verification belongs to P3. |
+| Playwright | Verify real creation, copy and keyboard fallback, redirects, focus refresh, form errors, 404 navigation, and analytics in both local modes. Check native modal focus and background inertness, the seven readable values, desktop and mobile layouts, and axe. Capture failure traces and screenshots. |
 
 Record exact commands, outcomes, and skipped or blocked checks. Require a successful run before claiming verification. Keep test data deterministic, use isolated D1 state, and avoid depending on real third-party destinations. Review keyboard use, focus, labels, contrast, and narrow layouts alongside automated checks.
 
 ## CI and optional deployment
 
-GitHub Actions runs on pushes and pull requests. Its Ubuntu job installs locked dependencies once, runs backend and frontend lint, type checks, unit tests, builds the frontend, and verifies local Worker/D1 behavior and Playwright with Chromium. Failure artifacts contain test logs, screenshots, traces, and the Playwright report. The independent security job uses the pinned, checksum-verified Gitleaks CLI for Git history and candidate files. Both jobs retain read-only repository permissions. Hosted P2 verification is pending. [GitHub Actions secure use](https://docs.github.com/en/actions/reference/security/secure-use)
+GitHub Actions runs on pushes and pull requests. Its Ubuntu job installs locked dependencies once, runs backend and frontend lint, type checks, unit tests, builds the frontend, and verifies local Worker/D1 behavior and Playwright with Chromium. The existing targets include the P3 upgrade, rollback, and analytics checks. Failure artifacts contain test logs, screenshots, traces, and the Playwright report. The independent security job uses the pinned, checksum-verified Gitleaks CLI for Git history and candidate files. Both jobs retain read-only repository permissions. Hosted P3 verification is pending. [GitHub Actions secure use](https://docs.github.com/en/actions/reference/security/secure-use)
 
 `make security` requires the official Gitleaks CLI on `PATH` and exits with an error when it is unavailable. The repository scopes one historical false positive to the exact fingerprint of the public RFC WebSocket example used in P0. [RFC 6455](https://www.rfc-editor.org/rfc/rfc6455#section-1.2)
 

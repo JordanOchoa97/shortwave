@@ -47,6 +47,13 @@ Record actual tool use, the decisions it affected, and the checks run. Keep exce
 - **Actual omission and correction** — Codex's P2 focus handler let a pending listing suppress the return refresh. The review flagged it, and a controlled regression on the reviewed commit displayed zero after the simulated server counted one click. The dashboard now cancels the old request on return and uses one handler for both browser signals. Both signal orders are tested, including a late response from the cancelled request. The full follow-up results are recorded in the [P2 report](docs/p2-verification.md#engineering-review-004-follow-up).
 - **Scope** — S-011 is the P2 merge gate. Engineering Review #004 findings S-012 and S-013 and Design Review #001 findings D-001 through D-004 are scheduled in the [P3 plan](docs/plan.md#review-follow-ups-scheduled-for-p3).
 
+### P3 click analytics
+
+- **Tool and request** — Codex implemented the owner's request to preserve earlier lifetime counts while recording one aggregate per link and UTC day. It verified fresh and upgraded D1 state, actual batch rollback, concurrency, restart, accessibility, and the chart and readable table in Chromium. The GitHub connector confirmed the post-merge P2 jobs succeeded. The earlier P2 log details are attributed to ChatGPT's independent GitHub review. [Hosted P2 evidence](docs/p2-verification.md#hosted-evidence)
+- **Actual mistakes and corrections** — The first static check caught an existing fixture missing the new `clicksToday` field. The fixtures and exact summary assertions now include all three metrics. After the first browser passes, dependency inspection showed that npm had hoisted Recharts beside `react-is` 17.0.2 even though the frontend declared 19.3.1. A scoped override did not change the resolved peer. Pinning the matching peer at the root corrected the installed graph, and a new test checks resolution from Recharts itself. The first visual capture also showed a wrapped mobile metric and chart ticks with day numbers alone. The revised layout aligns the metrics, and the chart now uses UTC month/day ticks.
+- **Test setup correction** — The initial peer-resolution test used Vitest's Node environment and failed when the shared setup tried to install its dialog shim. The test now uses the shared environment and calls Node's own module resolver directly.
+- **Verification** — The [P3 report](docs/p3-verification.md) records the backend and frontend commands, native D1 fixture results, screenshots, and remaining review and CI gates.
+
 ## Work log
 
 Use observed start and end times for planning, implementation, and verification. Record substantial breaks separately and exclude them from active totals. Disclose unmeasured intervals. The repository initialization at 16:57:06 Mexico City time on December 7, 2026 establishes the start of Git history. The prior environment inspection and any earlier planning have no recorded duration.
@@ -59,6 +66,7 @@ Use observed start and end times for planning, implementation, and verification.
 | 2026-12-07, Mexico City | 18:30:46–18:55:46 | P1 baseline, tests, implementation, CI, local verification, and self-review | None observed | 25 min 0 sec |
 | 2026-12-07, Mexico City | 19:06:38–19:39:35 | P2 baseline, upstream review, implementation, tests, CI, screenshot inspection, and self-review | None observed | 32 min 57 sec |
 | 2026-12-07, Mexico City | 19:45:52–19:49:39 | S-011 reproduction, fix, test review, local gates, and review follow-up documentation | None observed | 3 min 47 sec |
+| 2026-12-07, Mexico City | 20:02:41–20:25:43 | P3 baseline, upstream and hosted review, implementation, migration and rollback verification, browser tests, and screenshot inspection | None observed | 23 min 2 sec |
 
 Each interval starts at the first recorded check for that task. Lead-in, final handoff, and any architecture discussions or reviews without timestamps are outside the measured intervals.
 

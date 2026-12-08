@@ -82,6 +82,10 @@ The dashboard now treats focus and visibility as signals for one transition into
 
 Measured follow-up work was **3 min 47 sec**, from 19:45:52 to 19:49:39 Mexico City time on December 7, 2026. No substantial breaks were observed. [Work log](../AI_NOTES.md#work-log)
 
+## Hosted evidence
+
+The owner approved the PR #5 merge, preserving `9ae7f26` and `ade8226` in history. ChatGPT independently inspected the corrected PR run and observed 114 Python tests passing in 0.23 seconds, 25 frontend tests, three Playwright scenarios in 6.8 seconds, 100 of 100 concurrent redirects, restart persistence, and zero Gitleaks findings in history and candidate scans. During P3, Codex read the run job conclusions through the GitHub connector. Both jobs succeeded on the original P2, corrected push, corrected PR, and post-merge main runs. The post-merge workflow itself returned `completed` with conclusion `success`. S-011's hosted gate is complete. [PR #5](https://github.com/JordanOchoa97/shortwave/pull/5) · [Engineering Review #004 and Design Review #001](https://github.com/JordanOchoa97/shortwave/pull/5#pullrequestreview-6232910710) · [Original P2 CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47964802421) · [Corrected push CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47966081741) · [Corrected PR CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47966211895) · [Post-merge CI](https://github.com/JordanOchoa97/shortwave/actions/runs/47966821409)
+
 ## Scope of verification
 
-Browser coverage uses Chromium. Other engines and manual assistive-technology testing remain unverified. Hosted P2 CI and independent review are required before merge. Analytics remain P3 work and final release verification remains P4 work. See the [requirements matrix](requirements.md) for stage-by-stage status and the [P1 report](p1-verification.md#hosted-evidence-provided-by-the-owner) for the completed hosted backend gate.
+Browser coverage uses Chromium. Other engines and manual assistive-technology testing remain unverified. The [requirements matrix](requirements.md) tracks later stages and the [P3 report](p3-verification.md) records analytics verification.

@@ -71,8 +71,8 @@ def test_summary_uses_persisted_links() -> None:
         Link("abc123", "https://example.com", 3, "2026-12-07T23:00:00.000000Z"),
         Link("def456", "https://example.com", 4, "2026-12-07T23:00:00.000000Z"),
     ]
-    result = summarize(links, "https://short.example")
-    assert result["summary"] == {"totalLinks": 2, "totalClicks": 7}
+    result = summarize(links, "https://short.example", 2)
+    assert result["summary"] == {"totalLinks": 2, "totalClicks": 7, "clicksToday": 2}
     assert [link["shortUrl"] for link in result["links"]] == [
         "https://short.example/abc123",
         "https://short.example/def456",
