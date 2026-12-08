@@ -1,6 +1,6 @@
 # ADR 0001 — One repository and one Worker
 
-**Status** — Proposed. The [compatibility spike](../plan.md#p0--prove-the-local-runtime-and-routing) gates implementation.
+**Status** — Accepted for the local architecture after [P0 verification](../compatibility.md). The product builds on the verified routing.
 
 ## Context and decision
 

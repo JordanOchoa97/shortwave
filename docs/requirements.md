@@ -1,10 +1,10 @@
 # Requirements traceability
 
-All implementation requirements are pending. Update a row after its check actually runs and cite the result. The [development plan](plan.md) defines the stages.
+Update a row after its full acceptance check runs and cite the result. The [P0 report](compatibility.md) also records fixture evidence for D1 migrations and counters, proxy and asset routing, and origins. The corresponding product requirements remain pending. The [development plan](plan.md) defines the stages.
 
 | ID | Requirement and acceptance evidence | Stage | Status |
 | --- | --- | --- | --- |
-| SW-01 | Start a Python Worker with official Cloudflare tools. Record compatible tools and a repeatable local command. | P0 | Pending |
+| SW-01 | Start a Python Worker with official Cloudflare tools. Record compatible tools and a repeatable local command. | P0 | [Verified in P0](compatibility.md) |
 | SW-02 | Apply versioned D1 migrations using the same configuration and persistent state as local Worker modes. Prove the Worker sees the migrated schema. | P0, P1 | Pending |
 | SW-03 | Create a link from a valid URL with HTTP 201, a short URL, UTC creation time, and zero clicks. Verify the response and stored record. | P1 | Pending |
 | SW-04 | List every stored link with the original URL, short code, short URL, and click count. Verify through the API and the dashboard. | P1, P2 | Pending |

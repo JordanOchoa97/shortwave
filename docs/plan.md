@@ -2,11 +2,11 @@
 
 ## Current state
 
-The starting repository was clean on `main` with one empty commit, `13944d5`. This foundation adds documentation and ignore rules. No dependencies, application code, migrations, tests, or CI configuration exist. Every implementation requirement is [pending](requirements.md).
+The foundation merged in PR #1 at `3f01411`. [P0 passed on macOS arm64](compatibility.md) with a reusable local Worker, React build, locked setup, and an HTTP verification suite. The core product remains pending. See the [requirements matrix](requirements.md).
 
 ## P0 — Prove the local runtime and routing
 
-Start after foundation review. Build the smallest temporary probe that exercises the real runtime. Use only project-local tooling and local resources. Remove or replace the probe once its purpose is served.
+The P0 scope targets 20–30 minutes of active work. Use a small project-local probe. Record any significant blocker and stop before full implementation if a scoped retry cannot resolve it. Keep the proven tooling and retire fixture-specific endpoints and schema as part of the core implementation.
 
 Acceptance criteria
 
@@ -16,9 +16,9 @@ Acceptance criteria
 4. Use fixture paths to confirm that the Worker serves HTML and a compiled asset, an API route returns JSON, a known code returns 302 and the expected headers, and an unknown code returns HTML with status 404. Test navigation requests with an HTML accept header. Confirm Vite HMR remains available and the same API and redirect checks pass through its proxy.
 5. Verify short URLs use the browser-visible development origin through the proxy and the Worker origin when directly served, with a configurable origin and port override. Record actual results, unresolved behavior, and the compatible versions before scaffolding the application.
 
-### Documentation findings and open checks
+### Upstream references and spike questions
 
-| Area | Documented starting point | What remains to prove |
+| Area | Documented starting point | Original spike question |
 | --- | --- | --- |
 | Python Worker and toolchain | Cloudflare documents Pywrangler with uv, Node, and the Python compatibility flag. [Python Workers](https://developers.cloudflare.com/workers/languages/python/) | Host Python versus the runtime's Python version, Apple Silicon and CI support, package version compatibility, Wrangler invocation, and pass-through options. |
 | Local D1 | Wrangler documents explicit local migrations and custom persistence paths. [Local data](https://developers.cloudflare.com/workers/local-development/local-data/) · [D1 CLI](https://developers.cloudflare.com/d1/wrangler-commands/) | Configuration and database identifiers acceptable without account access. Verify that Pywrangler and the migration CLI share the exact config and state across modes and restarts. |
@@ -33,6 +33,8 @@ Additional tooling checks include npm and uv lock generation and install modes, 
 
 Implement migrations, validation, creation, listing, GET and HEAD redirects, and the unknown-code response. Add pure-Python unit tests for validation and bounded collision handling. Acceptance is a passing Worker/D1 integration suite that proves exact counts, separate codes for duplicate destinations, a genuine 404, and persistence across restart. Verify concurrent GETs and zero increments from HEAD.
 
+Introduce GitHub Actions as soon as these checks are ready to run on a fresh checkout. Start with locked setup, the strict frontend build, and the local compatibility or core integration check. Add lint, unit tests, secret scanning, and browser coverage as their commands become available. P4 completes the pipeline.
+
 ## P2 — Ship and verify the mandatory UI
 
 Implement the dashboard, form, list, copy and open actions, feedback states, and server-state behavior. Acceptance is a responsive, keyboard-usable UI with no fake metrics and useful errors. Verify creation through return-to-dashboard counts in a real browser, including invalid input and the unknown-code page. Prove the dev proxy and production-like mode with the application. Close mandatory product requirements before starting P3.
@@ -43,7 +45,7 @@ Add the daily table, transactional dual writes, analytics API, and drawer or dia
 
 ## P4 — Harden verification and prepare submission
 
-Complete usable Make targets, locked dependencies, CI, and secret scanning. Rerun the complete checks against the production-like local Worker and record real results, limitations, and time. Finish the setup instructions, verify traceability, and prepare the private repository and 1–3 minute demo described in the [product specification](product.md#scope-and-submission). External actions require authorization. Public deployment remains optional.
+Complete the Make workflow, CI coverage, and secret scanning. Rerun the complete checks against the production-like local Worker and record real results, limitations, and time. Finish the setup instructions, verify traceability, and prepare the private repository and 1–3 minute demo described in the [product specification](product.md#scope-and-submission). External actions require authorization. Public deployment remains optional.
 
 ## Risks to track
 

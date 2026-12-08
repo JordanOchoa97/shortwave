@@ -1,24 +1,24 @@
 # Architecture and contracts
 
-The design is proposed. See the [compatibility spike](plan.md#p0--prove-the-local-runtime-and-routing) for the experiments that must succeed before implementation.
+The [compatibility spike](compatibility.md) verified the runtime topology on macOS arm64. The product API and schema below are proposed for implementation.
 
 ## Application structure
 
 Use one repository and one deployable Python Cloudflare Worker. Organize frontend code by feature with React UI, TanStack Query hooks, API calls, and TypeScript types. Organize the backend around native request routing, URL validation, link behavior, and D1 access. Keep SQL migrations with the backend and browser verification at the repository root in `e2e/` once needed.
 
-The frontend uses React, strict TypeScript, Vite, Tailwind CSS, shadcn/ui components where they help, and Lucide icons. Add Recharts with analytics. The backend uses typed Python and native Worker APIs through Pywrangler and uv. The [engineering guide](engineering.md) covers tooling, and [ADR 0001](adr/0001-single-worker-monorepo.md) explains the scope choices.
+The compatibility frontend uses React, strict TypeScript, and Vite. The product frontend will add Tailwind CSS, shadcn/ui where appropriate, Lucide icons, and TanStack Query. Recharts is planned for analytics. The compatibility backend uses typed Python and native Worker APIs through Pywrangler and uv. The [engineering guide](engineering.md) covers tooling, and [ADR 0001](adr/0001-single-worker-monorepo.md) explains the scope choices.
 
 ## Request routing
 
 | Mode | Browser entry and requests | Worker and data |
 | --- | --- | --- |
-| Development | Vite serves the dashboard and HMR. Its dev proxy forwards API requests and short-link navigations to the Worker. | Pywrangler runs the Python Worker with persistent local D1. Proposed loopback ports are 5173 for Vite and 8787 for the Worker. |
+| Development | Vite serves the dashboard and HMR. Its dev proxy forwards API requests and short-link navigations to the Worker. | Pywrangler runs the Python Worker with persistent local D1. Default loopback ports are 5173 for Vite and 8787 for the Worker. |
 | Production-like local | The Worker serves the compiled dashboard and assets, API, and redirects on one origin. | Cloudflare Static Assets and the same local D1 binding and persistence mechanism. Use this mode for final integration and browser verification. |
 | Optional deployment | A single public Worker origin serves the compiled frontend, API, and redirects. | A distinct remote D1 database. Deployment requires owner approval. |
 
 The dashboard lives at `/`. Reserve the API namespace and handle single-segment code paths in the Worker. Serve only intended paths from the asset binding. Use Worker-first routing for backend-owned paths and keep SPA fallback from turning an unknown code into an HTML 200. In development, configure the Vite proxy to match API and short-code requests before its HTML fallback. Verify that it leaves root, HMR, and assets available.
 
-Browser API calls use relative paths. Construct absolute short URLs from a validated environment-configured public origin, or use the Worker request URL's origin when directly served and trusted. Configure a browser-visible origin for proxied development so a generated URL works from the Vite dashboard. Avoid trusting arbitrary forwarding headers. Port defaults belong in development configuration. Verify origin behavior with default and overridden origins.
+Browser API calls use relative paths. The local probe uses the validated `PUBLIC_ORIGIN` configured for Vite development and the direct Worker request URL in production-like mode. Wrangler exposed its own listener origin on proxied requests during P0, so the Vite port is part of the dev Worker's configuration. The Worker ignores arbitrary forwarding headers. P0 verified both defaults and overrides.
 
 ## REST API
 
