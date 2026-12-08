@@ -1,0 +1,14 @@
+{
+  "name": "shortwave",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "workspaces": [
+    "frontend"
+  ],
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "wrangler": "4.171.1"
+  }
+}

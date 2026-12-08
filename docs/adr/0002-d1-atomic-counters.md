@@ -1,6 +1,6 @@
 # ADR 0002 — D1 with atomic click counters
 
-**Status** — Proposed. Verify the D1 binding and transactional write behavior before relying on them.
+**Status** — Accepted after [P0 verification](../compatibility.md) of the Python binding, concurrent increments, transactional batches, and rollback.
 
 ## Context and decision
 
@@ -8,7 +8,7 @@ The challenge requires durable links, exact GET counts under concurrency, and pr
 
 ## Rationale and trade-offs
 
-D1 provides relational constraints and SQL updates within the Worker environment. A database-level increment avoids lost updates when redirects arrive concurrently. When adding analytics, test a D1 batch that updates the lifetime count and conditionally upserts the daily row. D1 documents transactional batch behavior. Verify Python argument conversion, returned destination handling, rollback, and the no-match case in the local runtime. [D1 Database API](https://developers.cloudflare.com/d1/worker-api/d1-database/)
+D1 provides relational constraints and SQL updates within the Worker environment. A database-level increment avoids lost updates when redirects arrive concurrently. P0 verified a D1 batch that updated the lifetime count and conditionally upserted a related row. It also verified Python argument and result conversion, rollback, and the no-match case. Reapply the checks against the product schema when adding analytics. [D1 Database API](https://developers.cloudflare.com/d1/worker-api/d1-database/)
 
 Aggregates reduce retained data and keep queries simple. They cannot identify visitors or reconstruct earlier daily activity. A redirect write adds latency and depends on D1 availability. On write failure, return a sanitized service error rather than report a tracked redirect. Verify behavior with the real binding.
 

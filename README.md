@@ -1,6 +1,6 @@
 # Shortwave
 
-Shortwave is a planned URL shortener for the Senior Fullstack Engineer AI-Assisted Development Challenge. The application is not yet implemented. This repository currently contains the project foundation and a [development plan](docs/plan.md).
+Shortwave is a URL shortener project for the Senior Fullstack Engineer AI-Assisted Development Challenge. The current implementation is a [verified compatibility probe](docs/compatibility.md) for the frontend, Worker, and D1. Link creation, the product dashboard, and analytics are planned.
 
 ## What Shortwave will do
 
@@ -8,9 +8,18 @@ Create short links, redirect visitors to their destinations, and show link and c
 
 The single additional feature is seven-day link analytics. Daily totals will help users see how activity changes over the week while storing only an aggregate count for each link and UTC date. Shortwave will store no visitor identifiers or individual analytics events.
 
-## Setup status
+## Run the compatibility probe
 
-The expected development tools are Node.js 24 with npm, Python 3.13 with uv, Git, and Make. The environment inspection verified those prerequisites. Exact project tool and package pins will follow the compatibility spike. There are no dependencies, migrations, Make targets, or servers to set up at this stage.
+Use Node.js 24 with npm, Python 3.13 with uv, Git, and Make. Install the locked project dependencies, then run the verifier.
+
+```sh
+make setup
+make compatibility
+```
+
+The verifier builds React, applies a migration to fresh local D1 state, starts the local services, runs the checks, and stops the services.
+
+For interactive development, run `make migrate`, then run `make dev-worker` and `make dev-frontend` in separate terminals. Open `http://127.0.0.1:5173/`. For the production-like mode, stop the development services, run `make start`, and open `http://127.0.0.1:8787/`. Both Worker commands build the assets and share the same D1 state by default. `WORKER_PORT`, `VITE_PORT`, `STATE_DIR`, and `PUBLIC_ORIGIN` are Make overrides. Use matching values across the relevant commands.
 
 ## Project documentation
 
@@ -22,6 +31,6 @@ The expected development tools are Node.js 24 with npm, Python 3.13 with uv, Git
 
 ## Verification and limitations
 
-Foundation verification covers repository state, documentation consistency, and Git ignore rules. Application behavior, package compatibility, local startup, and deployment remain unverified.
+The local probe verified strict TypeScript and React builds, Python Worker startup, D1 migrations and restart persistence, atomic counters, transactional rollback, Vite HMR and proxy routing, and compiled assets. Linux CI, browser end-to-end checks, and the product implementation remain pending. See the [commands and observed results](docs/compatibility.md).
 
 Public URL shorteners can be abused for phishing, spam, or malicious redirects. Local submission is the priority. Consider rate limiting and abuse detection or moderation before general public operation. See the [engineering guide](docs/engineering.md) for the planned safeguards and deployment boundaries.

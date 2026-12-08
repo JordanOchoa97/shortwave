@@ -9,8 +9,24 @@ Record actual tool use, the decisions it affected, and the checks run. Keep exce
 - **Tool** — Codex inspected the local environment and authored the foundation documentation from the owner's master specification.
 - **Significant request** — “Prioritize an early compatibility spike for Python Workers, D1, static assets, and development routing before full implementation.” The [development plan](docs/plan.md) records the probes and evidence needed to proceed.
 - **Actual mistake and correction** — The first scoped npm check pointed both user and global config to the same path. npm rejected the duplicate config path. Codex separated the two paths, reran `npm --version --global`, and observed `11.21.3`. The retry did not create a config file.
-- **Evidence boundary** — No application test results exist. Upstream documentation review supports the proposed spike and leaves runtime compatibility open.
+- **Evidence boundary** — The foundation session produced documentation checks. Upstream documentation informed the spike proposal.
 - **Foundation verification** — Git inspection confirmed `main` at `13944d5` with 12 untracked foundation files. A read-only documentation check resolved 34 relative links and anchors and found all 31 implementation requirements marked Pending. `git check-ignore` passed for 31 ignored paths and 24 paths that must stay visible to Git.
+
+### ChatGPT architecture planning and independent review
+
+- **Architecture** — The owner identified ChatGPT as a collaborator for architecture and planning. The approved foundation records the resulting design around one repository, a Python Worker, a Vite proxy, and local D1. The attribution is at the project level. The architecture discussion interval is unmeasured.
+- **Independent GitHub review** — The owner confirmed that ChatGPT reviewed PR #1 before owner approval and merge. The owner supplied findings S-001 through S-004, which called for recording ChatGPT's contribution, introducing CI progressively, time-boxing P0, and distinguishing measured from unmeasured work. The merge was verified locally. This entry uses the owner's supplied findings because the public fetch did not expose the review thread. The independent review interval is unmeasured. [Pull Request #1](https://github.com/JordanOchoa97/shortwave/pull/1)
+
+### P0 compatibility spike
+
+- **Tool and request** — Codex implemented and verified the owner's request to prove the Python Worker, D1, Static Assets, and Vite topology on the actual local Cloudflare runtime before product development.
+- **Actual mistakes and corrections** — Codex initially relied on the forwarded request URL for the browser-visible development origin. The suite received Wrangler's port instead of Vite's. An explicit Worker public origin fixed it. The initial test state path was already absolute, and the Make command prefixed it a second time. Migration output exposed the duplicate path. The generated state was moved into an ignored local directory, and the corrected runner used one resolved state path in each command.
+- **Verification** — Locked setup and the real Worker compatibility suite passed. The [P0 report](docs/compatibility.md) records the commands, versions, HTTP outcomes, storage checks, and remaining verification.
+
+### P0 pre-commit self-review
+
+- **Finding and correction** — The original verifier waited for the Make process, which could exit before its Worker. Codex added process-group cleanup, confirmed the previous listener closes before restart, and made the verifier exit on SIGTERM through its cleanup path. The verifier also rejects startup with assertions disabled.
+- **Verification** — Locked setup and the full compatibility suite passed again. Deliberate startup and readiness failures, an occupied port, and SIGTERM during real Worker startup all behaved as expected. The candidate-file scan found no known credential patterns, host home paths, or generated artifacts.
 
 ## Work log
 
@@ -19,8 +35,10 @@ Use observed start and end times for planning, implementation, and verification.
 | Date and timezone | Work interval | Activity | Breaks | Measured time |
 | --- | --- | --- | --- | --- |
 | 2026-12-07, Mexico City | 17:32:09–17:38:38 | Baseline inspection, source review, foundation drafting, and document checks | None observed | 6 min 29 sec |
+| 2026-12-07, Mexico City | 17:53:45–18:09:25 | P0 baseline, upstream review, implementation, runtime verification, and documentation checks | None observed | 15 min 40 sec |
+| 2026-12-07, Mexico City | 18:12:55–18:18:08 | P0 pre-commit review, verifier correction, and failure-path verification | None observed | 5 min 13 sec |
 
-This interval starts at the first recorded foundation check. The lead-in and final handoff are outside the measured interval.
+Each interval starts at the first recorded check for that task. Lead-in, final handoff, and any architecture discussions or reviews without timestamps are outside the measured intervals.
 
 ## Future entry template
 
